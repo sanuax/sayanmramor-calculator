@@ -1,31 +1,37 @@
 // visualizer/photo-fit-render.js
 //
-// «Примерить на фото»: draws the chosen stone on the client's photo, in the
-// perspective of the quads the client set (photo-fit-math.js), keeping the
-// photo's own light: its soft shading (the photo's luminance, blurred, over
-// the quads' mean) and its highlights (spots clearly brighter than their
-// surroundings) lie over the stone, so it reads as lying there, not pasted on.
-// The stone photo is prepared as for the 3D (three-scene.js photoTexture: the
-// same crop, exposure lift, contrast and saturation), the pattern is the size
-// it has in life (MaterialAdapter patternSizeM) and mirrors at its ends (a
-// bookmatch), the grain along each part's long side; the front edge continues
-// the top's pattern, a little darker. Where the mask is painted the photo
-// shows through (a kettle, a tap brought back by the client).
+// «Примерить на фото»: draws the chosen stone on the client's photo, piece by
+// piece (photo-fit-math.js piecesFor: every part's top, a curve by its points,
+// and its edge under the front), each in its own perspective: a matrix taking
+// the photo's pixels to the plan in millimetres, so the stone lies there in
+// the size it has in life (MaterialAdapter patternSizeM), mirrored at its ends
+// (a bookmatch), the grain along each part's long side; the edge goes on with
+// the top's pattern past the front, a little darker; a seam is a thin darker
+// line. The photo's own light stays on the stone: its soft shading (the
+// photo's luminance, blurred, over the tops' mean) and its highlights (spots
+// clearly brighter than their surroundings), so it reads as lying there, not
+// pasted on. The stone photo is prepared as for the 3D (three-scene.js
+// photoTexture: the same crop, exposure lift, contrast and saturation). Where
+// the mask is painted the photo shows through (a kettle, a tap brought back by
+// the client).
 //
-// Plain WebGL 1, one pass, no three.js. Loaded only from photo-fit.js, itself
-// loaded only on the tap. Nothing here keeps the photo anywhere but in the
-// textures and canvases it is given; dispose() lets them go.
+// Plain WebGL 1, no three.js: the photo first over the whole frame, then the
+// pieces' triangles. Loaded only from photo-fit.js, itself loaded only on the
+// tap. Nothing here keeps the photo anywhere but in the textures and canvases
+// it is given; dispose() lets them go.
 import './photo-fit-math.js';
 
 const PF = window.PhotoFitMath;
-const MAX_QUADS = 6;           // 3 parts, each its top and its edge
 const BLUR_DIVISOR = 16;       // the shading map: the photo at 1/16
 const STONE_W = 1024, STONE_H = 512;   // power of two: mipmaps for far, small parts
 const JPEG_QUALITY = 0.85;
+const SEAM_MM = 1.5;           // a seam: this much darker stone either side of its line
 
+// aPos in the photo's pixels
 const VERT = `
 attribute vec2 aPos;
-void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+uniform vec2 uSize;
+void main() { gl_Position = vec4(aPos.x / uSize.x * 2.0 - 1.0, 1.0 - aPos.y / uSize.y * 2.0, 0.0, 1.0); }
 `;
 
 const FRAG = `
@@ -39,12 +45,16 @@ uniform sampler2D uShade;
 uniform sampler2D uStone;
 uniform sampler2D uMask;
 uniform float uHasMask;
-uniform float uShowStone;
+// 0: the photo; 1: a piece of stone
+uniform float uMode;
 uniform float uMeanLum;
-uniform int uCount;
-uniform mat3 uInv[${MAX_QUADS}];
-// x: length mm, y: depth mm, z: thickness mm, w: 0 top / 1 edge
-uniform vec4 uPart[${MAX_QUADS}];
+// the piece: photo px -> its part's plan, mm
+uniform mat3 uInv;
+uniform float uBand;
+// the grain across the plan's x (a part deeper than long)
+uniform float uSwap;
+// a seam: the line a*x + b*y + c = 0 in the plan, w: on
+uniform vec4 uSeam;
 // the pattern's span in mm: x along the grain, y across
 uniform vec2 uPattern;
 
@@ -55,45 +65,32 @@ void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
   vec2 t = p / uSize;
   vec3 photo = texture2D(uPhoto, t).rgb;
-  vec3 color = photo;
-  if (uShowStone > 0.5) {
-    for (int i = 0; i < ${MAX_QUADS}; i++) {
-      if (i >= uCount) break;
-      vec3 q = uInv[i] * vec3(p, 1.0);
-      vec2 uv = q.xy / q.z;
-      // coverage: 1 inside, eased over about one pixel at the borders
-      vec2 inside = min(uv, 1.0 - uv);
-      float edge = min(inside.x, inside.y);
-      float px = 0.002;
+  if (uMode < 0.5) { gl_FragColor = vec4(photo, 1.0); return; }
+  vec3 q = uInv * vec3(p, 1.0);
+  vec2 plan = q.xy / q.z;
+  vec2 mm = uSwap > 0.5 ? plan.yx : plan;
+  vec3 stone = texture2D(uStone, vec2(mirror(mm.x / uPattern.x), mirror(mm.y / uPattern.y))).rgb;
+  if (uBand > 0.5) stone *= 0.85;
+  if (uSeam.w > 0.5) {
+    float d = abs(dot(uSeam.xy, plan) + uSeam.z) / max(length(uSeam.xy), 1e-6);
+    float w = ${SEAM_MM.toFixed(1)};
 #ifdef GL_OES_standard_derivatives
-      px = max(length(fwidth(uv)), 1e-5);
+    w = max(w, fwidth(d));
 #endif
-      float cover = clamp(edge / px + 0.5, 0.0, 1.0);
-      if (cover <= 0.0 || q.z <= 0.0) continue;
-      vec4 part = uPart[i];
-      // the place on the piece in mm: along its length, and from its back edge
-      // (on the front edge band: past the depth, down the thickness, like a fold)
-      float along = uv.x * part.x;
-      float across = part.w < 0.5 ? uv.y * part.y : part.y + uv.y * part.z;
-      vec2 mmPos = part.x >= part.y ? vec2(along, across) : vec2(across, along);
-      vec2 st = vec2(mirror(mmPos.x / uPattern.x), mirror(mmPos.y / uPattern.y));
-      vec3 stone = texture2D(uStone, st).rgb;
-      if (part.w > 0.5) stone *= 0.85;
-      // the photo's light, gently: its soft shading over its mean (compressed,
-      // so a lamp's reflection on a dark top does not blow the stone out), the
-      // glow of spots far brighter than the surface (lamps, a window), and its
-      // fine sharp highlights
-      float soft = lum(texture2D(uShade, t).rgb);
-      float ratio = soft / max(uMeanLum, 0.02);
-      float shade = clamp(pow(ratio, 0.4), 0.6, 1.2);
-      float glow = smoothstep(1.4, 3.0, ratio) * 0.45;
-      float here = lum(photo);
-      float highlight = smoothstep(0.08, 0.25, here - soft) * smoothstep(0.55, 0.9, here) * 0.5;
-      vec3 lit = stone * shade + vec3(glow + highlight);
-      color = mix(color, clamp(lit, 0.0, 1.0), cover);
-    }
-    if (uHasMask > 0.5) color = mix(color, photo, texture2D(uMask, t).a);
+    stone *= mix(0.72, 1.0, smoothstep(0.0, w, d));
   }
+  // the photo's light, gently: its soft shading over its mean (compressed,
+  // so a lamp's reflection on a dark top does not blow the stone out), the
+  // glow of spots far brighter than the surface (lamps, a window), and its
+  // fine sharp highlights
+  float soft = lum(texture2D(uShade, t).rgb);
+  float ratio = soft / max(uMeanLum, 0.02);
+  float shade = clamp(pow(ratio, 0.4), 0.6, 1.2);
+  float glow = smoothstep(1.4, 3.0, ratio) * 0.45;
+  float here = lum(photo);
+  float highlight = smoothstep(0.08, 0.25, here - soft) * smoothstep(0.55, 0.9, here) * 0.5;
+  vec3 color = clamp(stone * shade + vec3(glow + highlight), 0.0, 1.0);
+  if (uHasMask > 0.5) color = mix(color, photo, texture2D(uMask, t).a);
   gl_FragColor = vec4(color, 1.0);
 }
 `;
@@ -157,7 +154,8 @@ function stoneCanvas(img, material) {
 }
 
 export function createPhotoFitRenderer(canvas) {
-  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false, premultipliedAlpha: false });
+  // antialias: the pieces' borders are triangle edges now, smoothed by the multisampling
+  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true, antialias: true, alpha: false, premultipliedAlpha: false });
   if (!gl) throw new Error('photo-fit: no WebGL');
   gl.getExtension('OES_standard_derivatives');
   const program = gl.createProgram();
@@ -168,7 +166,6 @@ export function createPhotoFitRenderer(canvas) {
   gl.useProgram(program);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const aPos = gl.getAttribLocation(program, 'aPos');
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
@@ -182,27 +179,36 @@ export function createPhotoFitRenderer(canvas) {
     gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   }
 
-  let shadeCanvas = null;   // the photo at 1/16: the soft light, and the mean under the quads
+  let shadeCanvas = null;   // the photo at 1/16: the soft light, and the mean under the tops
   let shadeData = null;
   gl.activeTexture(gl.TEXTURE3);
   gl.bindTexture(gl.TEXTURE_2D, tex.mask);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  let parts = [];
+  let pieces = [];          // { inv (column by column), band, swap, seam, tris: photo px, x y x y ... }
   let showStone = true;
   let hasMask = false;
   let pattern = [2400, 1412];
+  let size = [1, 1];
 
-  function meanUnder(quads) {
-    if (!shadeCanvas || !quads.length) return 0.5;
+  // the photo's mean light under the tops: the 1/16 map's pixels inside their outlines
+  function meanUnder(polys) {
+    if (!shadeCanvas || !polys.length) return 0.5;
     const w = shadeCanvas.width, h = shadeCanvas.height;
     const d = shadeData;
     const k = canvas.width / w;
-    const inv = quads.map(q => PF.invert3(PF.homography(q))).filter(Boolean);
+    const inside = (poly, [x, y]) => {
+      let on = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) on = !on;
+      }
+      return on;
+    };
     let sum = 0, n = 0;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const p = [(x + 0.5) * k, (y + 0.5) * k];
-        if (!inv.some(m => { const [a, b] = PF.apply(m, p); return a >= 0 && a <= 1 && b >= 0 && b <= 1; })) continue;
+        if (!polys.some(poly => inside(poly, p))) continue;
         const i = (y * w + x) * 4;
         sum += luminance(d[i], d[i + 1], d[i + 2]); n++;
       }
@@ -229,6 +235,7 @@ export function createPhotoFitRenderer(canvas) {
       photo.width = photo.height = 0;
       gl.viewport(0, 0, w, h);
       gl.uniform2f(u('uSize'), w, h);
+      size = [w, h];
       return { w, h };
     },
     // material: MaterialAdapter.resolveMaterial(stone); image: the loaded stone photo.
@@ -240,10 +247,29 @@ export function createPhotoFitRenderer(canvas) {
       const span = material.patternSizeM || [2.4, 1.412];
       pattern = [span[0] * 1000, span[1] * 1000];
     },
-    // [{ quad, band, lengthMm, depthMm, thicknessMm }] in the photo's pixels (setPhoto's size).
-    setParts(list) {
-      parts = (list || []).filter(p => PF.isConvexQuad(p.quad)).slice(0, PF.MAX_PARTS);
-      gl.uniform1f(u('uMeanLum'), meanUnder(parts.map(p => p.quad)));
+    // PF.piecesFor(...): { photo, plan, poly, band, seam, part }, photo in setPhoto's pixels.
+    setPieces(list) {
+      // the grain goes along each part's long side: the top's plan says which
+      const swapOf = {};
+      (list || []).forEach(pc => {
+        if (pc.band) return;
+        const xs = pc.plan.map(q => q[0]), ys = pc.plan.map(q => q[1]);
+        swapOf[pc.part] = Math.max(...xs) - Math.min(...xs) < Math.max(...ys) - Math.min(...ys);
+      });
+      pieces = [];
+      (list || []).forEach(pc => {
+        const inv = PF.quadToQuad(pc.photo, pc.plan);
+        if (!inv || !inv.every(Number.isFinite) || !pc.poly || pc.poly.length < 3) return;
+        const tris = [];
+        PF.triangulate(pc.poly).forEach(i => tris.push(pc.poly[i][0], pc.poly[i][1]));
+        if (!tris.length || !tris.every(Number.isFinite)) return;
+        pieces.push({
+          // GLSL mat3 is column by column
+          inv: new Float32Array([inv[0], inv[3], inv[6], inv[1], inv[4], inv[7], inv[2], inv[5], inv[8]]),
+          band: !!pc.band, swap: !!swapOf[pc.part], seam: pc.seam || null, tris,
+        });
+      });
+      gl.uniform1f(u('uMeanLum'), meanUnder((list || []).filter(pc => !pc.band && pc.poly).map(pc => pc.poly)));
     },
     setMask(maskCanvas) {
       hasMask = !!maskCanvas;
@@ -251,29 +277,27 @@ export function createPhotoFitRenderer(canvas) {
     },
     setShowStone(on) { showStone = !!on; },
     render() {
-      const mats = [], sizes = [];
-      parts.forEach(p => {
-        const quads = [[p.quad, 0], [p.band, 1]];
-        quads.forEach(([q, kind]) => {
-          if (!q || (kind === 1 && !(p.thicknessMm > 0))) return;
-          const inv = PF.invert3(PF.homography(q));
-          if (!inv) return;
-          // GLSL mat3 is column by column
-          mats.push(inv[0], inv[3], inv[6], inv[1], inv[4], inv[7], inv[2], inv[5], inv[8]);
-          sizes.push(p.lengthMm, p.depthMm, p.thicknessMm || 0, kind);
-        });
-      });
-      const count = sizes.length / 4;
-      while (mats.length < MAX_QUADS * 9) mats.push(0);
-      while (sizes.length < MAX_QUADS * 4) sizes.push(0);
-      gl.uniformMatrix3fv(u('uInv'), false, new Float32Array(mats));
-      gl.uniform4fv(u('uPart'), new Float32Array(sizes));
-      gl.uniform1i(u('uCount'), count);
+      const [w, h] = size;
+      const verts = [0, 0, w, 0, 0, h, w, 0, w, h, 0, h];
+      const ranges = [];
+      if (showStone) pieces.forEach(pc => { ranges.push([verts.length / 2, pc.tris.length / 2, pc]); verts.push(...pc.tris); });
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
       gl.uniform2f(u('uPattern'), pattern[0], pattern[1]);
-      gl.uniform1f(u('uShowStone'), showStone ? 1 : 0);
       gl.uniform1f(u('uHasMask'), hasMask ? 1 : 0);
       [tex.photo, tex.shade, tex.stone, tex.mask].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.uniform1f(u('uMode'), 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.uniform1f(u('uMode'), 1);
+      ranges.forEach(([first, count, pc]) => {
+        gl.uniformMatrix3fv(u('uInv'), false, pc.inv);
+        gl.uniform1f(u('uBand'), pc.band ? 1 : 0);
+        gl.uniform1f(u('uSwap'), pc.swap ? 1 : 0);
+        const sm = pc.seam;
+        gl.uniform4f(u('uSeam'), sm ? sm[0] : 0, sm ? sm[1] : 0, sm ? sm[2] : 0, sm ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLES, first, count);
+      });
     },
     // A JPEG made from the canvas: no Exif, no location, nothing but the picture.
     toJpegBlob({ withStone }) {
@@ -293,7 +317,7 @@ export function createPhotoFitRenderer(canvas) {
       if (shadeCanvas) shadeCanvas.width = shadeCanvas.height = 0;
       shadeCanvas = null;
       shadeData = null;
-      parts = [];
+      pieces = [];
       const lose = gl.getExtension('WEBGL_lose_context');
       if (lose) lose.loseContext();
       canvas.width = canvas.height = 0;

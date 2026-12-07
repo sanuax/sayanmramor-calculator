@@ -639,6 +639,18 @@ test('the photo is never put in a store, an address or the passport', () => {
   assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB|OfferHandoff\.blobs|history\.(push|replace)State|location\.(hash|search)\s*=/);
 });
 
+// Every shape (2026-12-08): the stone is drawn piece by piece, in plan millimetres.
+test('the renderer draws pieces: setPieces, one matrix per piece, no fixed count of quads', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit-render.js'), 'utf8');
+  assert.doesNotMatch(src, /MAX_QUADS/);
+  assert.doesNotMatch(src, /setParts/);
+  assert.match(src, /setPieces\(/);
+  assert.match(src, /uniform mat3 uInv;/);
+  assert.match(src, /uniform vec4 uSeam;/);
+  assert.match(src, /PF\.triangulate\(/);
+  assert.match(src, /PF\.quadToQuad\(/);
+});
+
 test('the fitting window says where the photo goes, and lets it go on closing', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
   assert.match(src, /Фото обрабатывается на вашем устройстве и никуда не загружается\. Лучше снимать без людей в кадре\./);

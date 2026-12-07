@@ -236,6 +236,16 @@ test('a radius bay: four corners and the middle of the arc; the stone covers the
   assert.ok(Math.abs(mm2 / (m.sill.plan.areaM2 * 1e6) - 1) < 0.01, String(mm2));
 });
 
+test('the first placing holds the whole outline: the wave of a figured sill stays inside the typical view', () => {
+  const s = M.shapeFor('podokonnik', sill('figured'));
+  const [w, h] = [1280, 1600];
+  const q = M.initialQuad(w, h);
+  const top = tops(M.piecesFor(s, M.initialPoints(s, w, h)))[0];
+  const ys = top.poly.map(p => p[1]);
+  assert.ok(Math.max(...ys) <= q[2][1] + 1, 'the wave ends at the near side of the view, ' + Math.max(...ys));
+  assert.ok(Math.min(...ys) >= q[0][1] - 1);
+});
+
 test('a figured sill: four points, the wave of its front, the edge along the wave', () => {
   const s = M.shapeFor('podokonnik', sill('figured'));
   assert.equal(s.kind, 'sill-figured');

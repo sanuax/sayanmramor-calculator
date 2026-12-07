@@ -306,9 +306,11 @@
   }
 
   // Where the points stand before the client moves them: the shape's plan laid
-  // into the typical view (the far side at 55% of the height, the near at 80%).
+  // into the typical view (the far side at 55% of the height, the near at 80%),
+  // the whole outline in it (a figured sill's wave goes past its points).
   function initialPoints(shape, w, h) {
     const us = shape.points.map(p => p.plan[0]), vs = shape.points.map(p => p.plan[1]);
+    shape.parts.forEach(part => { if (part.curve && part.curve.type === 'wave') vs.push(part.curve.depthMm); });
     const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
     const H = quadToQuad([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], initialQuad(w, h));
     const out = {};
@@ -347,7 +349,8 @@
   // The pieces to draw: every part's top (its outline on the photo; a curve by its
   // points) and its edge under the front, piece by piece along it. The edge goes
   // down the way the part's own side goes from its wall to its front, as long as
-  // that times thickness / depth (as edgeBand).
+  // that times thickness / depth (as edgeBand); in the plan it goes on past the
+  // front by the thickness, so the stone folds over the edge without a jump.
   function piecesFor(shape, pts, opts) {
     const T = (shape.thicknessMm || 20) * (opts && opts.bandK != null ? opts.bandK : 1);
     const out = [];
@@ -366,18 +369,15 @@
         front = wave.slice(0, -1).map((p, i) => [p, wave[i + 1]]);
       }
       out.push({ photo: on.photo, plan: part.plan, poly: outline.map(toPhoto), band: false, seam: part.seam, part: index });
-      let run = 0;
       front.forEach(([a, b]) => {
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const down = p => {
           const top = toPhoto(p), back = toPhoto([p[0], 0]), k = p[1] > 0 ? T / p[1] : 0;
           return [top[0] + (top[0] - back[0]) * k, top[1] + (top[1] - back[1]) * k];
         };
         const photo = [toPhoto(a), toPhoto(b), down(b), down(a)];
         if (photo.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))) {
-          out.push({ photo, plan: [[run, 0], [run + len, 0], [run + len, T], [run, T]], poly: photo, band: true, seam: null, part: index });
+          out.push({ photo, plan: [a, b, [b[0], b[1] + T], [a[0], a[1] + T]], poly: photo, band: true, seam: null, part: index });
         }
-        run += len;
       });
     });
     return out;
