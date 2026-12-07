@@ -92,7 +92,7 @@
     const steps = plan.flights.reduce((s, n) => s + n, 0);
     const pieces = [piece('tread', 'Ступень', W, d, W * d, steps)];
     (plan.landings || []).forEach((l, i) => {
-      pieces.push(piece('landing', 'Площадка', l.widthM, l.lengthM, l.widthM * l.lengthM, 1, { index: i }));
+      pieces.push(piece('landing', 'Площадка', l.widthM, l.lengthM, l.widthM * l.lengthM, 1, { index: i, ownRate: 'STAIR-11' }));
     });
     if (riserHeightM > 0) {
       const risers = steps + (plan.landings || []).length;
@@ -241,7 +241,8 @@
   // with the face the plan priced; nothing is measured again here. Sizes not
   // all in, or not a real fireplace: no pieces at all, and `missing` says
   // what («fireplace:<size>» for a size to enter, «fireplace:<rule>» for a
-  // rule the sizes break, «fireplace:type» with no fireplace type).
+  // rule the sizes break, «fireplace:type» with no fireplace type). The
+  // podium's plates carry their own rate (`ownRate`, FIREPLACE-03).
   function fireplaceJob(state, missing) {
     const F = Fireplace();
     const cfg = state.productConfig ? state.productConfig.kaminy : null;
@@ -250,13 +251,13 @@
       missing.push('fireplace:type');
       return { pieces: [] };
     }
-    const plan = Geometry().fireplacePlan(type, F.getForm(type, cfg.form), cfg.params || {});
+    const plan = Geometry().fireplacePlan(type, F.getForm(type), cfg.params || {}, cfg.options);
     if (!plan.ok) {
       plan.missing.forEach(k => missing.push('fireplace:' + k));
       plan.violations.forEach(v => { if (!missing.includes('fireplace:' + v.rule)) missing.push('fireplace:' + v.rule); });
       return { pieces: [] };
     }
-    return { pieces: plan.plates.map(p => piece(p.key, p.label, p.lengthM, p.widthM, p.areaM2, p.count)) };
+    return { pieces: plan.plates.map(p => piece(p.key, p.label, p.lengthM, p.widthM, p.areaM2, p.count, p.ownRate ? { ownRate: p.ownRate } : null)) };
   }
 
   // ---- the job ----------------------------------------------------------------

@@ -698,6 +698,8 @@
      where two do not fit (a phone), one field per row, each its full name (the owner, 2026-10-20). */
   .dim-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 16px; }
   .dim-diagram { display: flex; justify-content: center; margin-bottom: 16px; }
+  /* A wider drawing (a fireplace's) shrinks to a narrow phone, never past it. */
+  #dimSvg { max-width: 100%; height: auto; }
   .dim-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; max-width: var(--dim-col); margin: 0 auto; }
   .dim-fields[hidden] { display: none; }
   /* «Фасады»: the area, its breakdown, the formula and what the price
@@ -742,6 +744,8 @@
   .dim-tip { max-width: var(--dim-col); margin: 10px auto 0; padding: 8px 12px; border-radius: 8px; background: var(--page); font-size: var(--configurator-muted); line-height: 1.45; color: var(--ink); }
   .dim-count .dim-tip { margin-top: 8px; }
   .dim-fields > .dim-tip { grid-column: 1 / -1; margin: 0; max-width: none; }
+  /* «Камины»: the shelf and the podium, each a checkbox over its own sizes. */
+  .dim-fields > .fireplace-option { grid-column: 1 / -1; margin: 6px 0 0; }
   .dim-tip[hidden] { display: none; }
   .dim-note.is-warn { color: var(--ink); }
 
@@ -1626,14 +1630,6 @@
           <div class="card-grid" id="facadeFormGrid" role="radiogroup" aria-labelledby="facadeFormTitle"></div>
         </div>
         <input type="hidden" id="facade-form" value="">
-        <!-- «Камины»: a portal's form (С полкой / Без полки) as visual cards
-             -- shown only for a type with more than one form
-             (fireplace-model.js); the choice goes to #fireplace-form. -->
-        <div class="choice-group" id="fireplaceFormField" hidden>
-          <div class="choice-title" id="fireplaceFormTitle">Вид портала</div>
-          <div class="card-grid" id="fireplaceFormGrid" role="radiogroup" aria-labelledby="fireplaceFormTitle"></div>
-        </div>
-        <input type="hidden" id="fireplace-form" value="">
         <select id="productSubcategory" hidden></select>
         <input type="number" inputmode="numeric" id="subcategoryQty" placeholder="Количество, шт." min="0" step="1" style="margin-top:14px;display:none">
       </div>
@@ -1681,7 +1677,6 @@
       <p class="step-sub" id="dimStepSub">Схема реагирует на введённые размеры.</p>
       <div class="field">
         <div class="dim-wrap">
-          <!-- «Камины» have no size diagram: the 3D shows their sizes. -->
           <div class="dim-diagram" id="dimDiagram">
             <svg id="dimSvg" viewBox="0 0 260 190" width="260" height="190" role="img" aria-label="Схема изделия с размерами длины и ширины">
               <!-- Ступени/лестницы: a tread or a flight instead of the plain
@@ -1689,6 +1684,8 @@
               <g id="dimStairG"></g>
               <!-- Фасады: the chosen form's own drawing (drawFacadeDiagram). -->
               <g id="dimFacadeG" style="display:none"></g>
+              <!-- Камины: the front and a side view (drawFireplaceDiagram). -->
+              <g id="dimFireplaceG" style="display:none"></g>
               <g id="dimRectG">
               <rect id="dimRect" x="117" y="27" width="36" height="126" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5" rx="3"></rect>
               <!-- The rectangle's two dimensions (DimensionDiagram.rectLayout). -->
@@ -1750,22 +1747,24 @@
           <!-- What those sizes are, in the client's words, and what is wrong
                with them when the shape cannot be built. -->
           <div class="dim-note" id="shapeFieldsNote" hidden></div>
-          <!-- «Камины»: the chosen form's own sizes, each under its own name
-               (fireplace-model.js) -- only that form's fields are shown. -->
+          <!-- «Камины» (fireplace-model.js): one set of sizes for both kinds, in
+               the order a master measures them (the overall width, height and
+               depth from the wall, then the firebox's opening), and under them
+               the options -- the shelf and the podium, each with its own sizes,
+               shown only while it is ticked. -->
           <div class="dim-fields" id="fireplaceFields" hidden>
+            <div class="field-unit" data-fireplace-param="width"><span class="unit-label"></span><input type="number" id="fireplace-width" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <div class="field-unit" data-fireplace-param="height"><span class="unit-label"></span><input type="number" id="fireplace-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <div class="field-unit" data-fireplace-param="depth"><span class="unit-label"></span><input type="number" id="fireplace-depth" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
             <div class="field-unit" data-fireplace-param="openingWidth"><span class="unit-label"></span><input type="number" id="fireplace-opening-width" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
             <div class="field-unit" data-fireplace-param="openingHeight"><span class="unit-label"></span><input type="number" id="fireplace-opening-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="pierWidth"><span class="unit-label"></span><input type="number" id="fireplace-pier-width" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="lintelHeight"><span class="unit-label"></span><input type="number" id="fireplace-lintel-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="depth"><span class="unit-label"></span><input type="number" id="fireplace-depth" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <div class="field-unit" data-fireplace-param="openingBottom"><span class="unit-label"></span><input type="number" id="fireplace-opening-bottom" min="0" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <label class="checkbox-row fireplace-option" data-fireplace-option="shelf"><input type="checkbox" id="fireplace-shelf"> Каминная полка</label>
             <div class="field-unit" data-fireplace-param="shelfProjection"><span class="unit-label"></span><input type="number" id="fireplace-shelf-projection" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="claddingWidth"><span class="unit-label"></span><input type="number" id="fireplace-cladding-width" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="claddingHeight"><span class="unit-label"></span><input type="number" id="fireplace-cladding-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="fireboxWidth"><span class="unit-label"></span><input type="number" id="fireplace-firebox-width" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="fireboxHeight"><span class="unit-label"></span><input type="number" id="fireplace-firebox-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="fireboxBottom"><span class="unit-label"></span><input type="number" id="fireplace-firebox-bottom" min="0" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="length"><span class="unit-label"></span><input type="number" id="fireplace-length" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
-            <div class="field-unit" data-fireplace-param="height"><span class="unit-label"></span><input type="number" id="fireplace-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <label class="checkbox-row fireplace-option" data-fireplace-option="podium"><input type="checkbox" id="fireplace-podium"> Подиум</label>
+            <div class="field-unit" data-fireplace-param="podiumWidth"><span class="unit-label"></span><input type="number" id="fireplace-podium-width" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <div class="field-unit" data-fireplace-param="podiumProjection"><span class="unit-label"></span><input type="number" id="fireplace-podium-projection" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
+            <div class="field-unit" data-fireplace-param="podiumHeight"><span class="unit-label"></span><input type="number" id="fireplace-podium-height" min="1" step="1" inputmode="numeric"><span class="unit">мм</span></div>
           </div>
           <!-- Количество (штучные фасадные изделия): validated like
                «Количество ступеней» -- only a whole number within the type's
@@ -1783,8 +1782,8 @@
           <!-- What surface is clad and the area it gives -- after the sizes AND
                the quantity, both of which make it (the owner, 2026-10-20). -->
           <div class="dim-note" id="facadeAreaNote" hidden></div>
-          <!-- What stone a fireplace is made of, its formula and -- once every
-               size is right -- the area it gives (fireplace-model.js). -->
+          <!-- Once every size is right: the stone area of the fireplace and of
+               its podium (fireplace-model.js). -->
           <div class="dim-note" id="fireplaceAreaNote" hidden></div>
           <!-- What the sizes mean for the chosen step/stair type, and the
                tread depth the calculator derives (GeometryModel.stairPlan). -->
@@ -2342,37 +2341,37 @@
   <img id="lightboxImg" alt="">
 </div>
 
-<script src="pricing.js?v=105ac799"></script>
+<script src="pricing.js?v=9167e21c"></script>
 <script src="price-filter.js?v=9dde617f"></script>
 <script src="/sayanmramor-site/js/picks.js"></script>
 <script src="/sayanmramor-site/js/stone-view.js"></script>
 <script src="material-picker.js?v=9994a60e"></script>
-<script src="product-types.js?v=293fa8d0"></script>
-<script src="rate-catalog.js?v=cce5c5cd"></script>
+<script src="product-types.js?v=1f49bda8"></script>
+<script src="rate-catalog.js?v=0352cf34"></script>
 <script src="facade-model.js?v=38b99136"></script>
-<script src="fireplace-model.js?v=f9c31096"></script>
+<script src="fireplace-model.js?v=6d4afb8f"></script>
 <script src="product-icons.js?v=3fb3def6"></script>
-<script src="dimension-diagram.js?v=308e699b"></script>
+<script src="dimension-diagram.js?v=00ac2fd3"></script>
 <script src="step-engine.js?v=c21c885f"></script>
-<script src="result-model.js?v=b37a1345"></script>
+<script src="result-model.js?v=e49508cd"></script>
 <!-- Long words in the option cards break with a hyphen in any browser (2026-11-16): soft-hyphen.js. -->
 <script src="soft-hyphen.js?v=8fe91a8b"></script>
 <script>SoftHyphen.watch(document);</script>
 <!-- The site's request (2026-10-26): «Получить расчёт» goes there; one contract, the site's own file. -->
 <script src="/sayanmramor-site/js/offer-handoff.js"></script>
 <script src="transition-layer.js?v=9687eaa7"></script>
-<script src="constructor-state.js?v=d27799d7"></script>
+<script src="constructor-state.js?v=b24b34e3"></script>
 <script src="visualizer/constants.js?v=6bc5cd23"></script>
 <script src="visualizer/cutout-geometry.js?v=bf2f8360"></script>
 <script src="visualizer/attachment-geometry.js?v=18c7db98"></script>
-<script src="visualizer/geometry-model.js?v=dfd4ea76"></script>
-<script src="product-parts.js?v=43685b60"></script>
+<script src="visualizer/geometry-model.js?v=058d1445"></script>
+<script src="product-parts.js?v=061b021a"></script>
 <script src="visualizer/material-adapter.js?v=52c5aea7"></script>
 <script src="visualizer/edge-profile.js?v=8b2049bd"></script>
 <script src="visualizer/motion.js?v=6748e337"></script>
 <script src="visualizer/room-layout.js?v=071f4d13"></script>
-<script src="visualizer/dimensions-3d.js?v=3f42235f"></script>
-<script src="visualizer/scene-layout.js?v=ecc35499"></script>
+<script src="visualizer/dimensions-3d.js?v=f1f974f0"></script>
+<script src="visualizer/scene-layout.js?v=fdc1d432"></script>
 <script src="edge-length.js?v=d8830f9d"></script>
 <script src="visualizer/camera-framing.js?v=db6de54c"></script>
 <script src="visualizer/webgl-support.js?v=014e10bd"></script>
@@ -2382,9 +2381,9 @@
 <script src="passport-model.js?v=44779720"></script>
 <script src="passport-pdf.js?v=880d1d48"></script>
 <!-- IMPORTMAP -->
-<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=49e075d1","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=4e4b5ead"}}</script>
+<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=b615a199"}}</script>
 <!-- /IMPORTMAP -->
-<script type="module" src="visualizer/three-scene.js?v=4e4b5ead"></script>
+<script type="module" src="visualizer/three-scene.js?v=b615a199"></script>
 <script>
   const { PRODUCTS, hasAdditionalWork } = ProductTypes;
   const { getSubcategoriesForProduct, getAdditionalWorkRate } = RateCatalog;
@@ -2427,24 +2426,20 @@
   // height) never silently becomes another's (a plinth's height). Within a
   // type the forms share their fields: «Высота колонны» stays when the
   // column turns square.
-  // Камины: the card icon of each fireplace type and of a portal's two forms
-  // (viewBox 64x40); titles and descriptions come from fireplace-model.js.
+  // Камины: the card icon of each kind of fireplace (viewBox 64x40); titles
+  // and descriptions come from fireplace-model.js.
   const FIREPLACE_WALL = '<rect x="8" y="4" width="48" height="32" fill="var(--wall)" stroke="var(--wall-line)" stroke-width="1.2"/>';
-  const FIREPLACE_PORTAL = FIREPLACE_WALL + '<path d="M17 13 H47 V36 H39 V21 H25 V36 H17 Z" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"/><rect x="25" y="21" width="14" height="15" fill="var(--card)" stroke="var(--stone-line)" stroke-width="1.1"/>';
+  const FIREPLACE_PORTAL = FIREPLACE_WALL + '<path d="M17 13 H47 V36 H39 V21 H25 V36 H17 Z" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"/><rect x="25" y="21" width="14" height="15" fill="#2b2622" stroke="var(--stone-line)" stroke-width="1.1"/>';
   const FIREPLACE_SHELF = '<rect x="14" y="10" width="36" height="3" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"/>';
   const FIREPLACE_TYPE_ICONS = {
     'FIREPLACE-01': FIREPLACE_PORTAL + FIREPLACE_SHELF,
-    'FIREPLACE-02': FIREPLACE_WALL + '<rect x="20" y="4" width="24" height="32" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"/><rect x="25" y="20" width="14" height="10" fill="var(--card)" stroke="var(--stone-line)" stroke-width="1.1"/>',
-    'FIREPLACE-03': FIREPLACE_WALL + '<rect x="22" y="12" width="20" height="16" fill="none" stroke="var(--wall-line)" stroke-width="1.1" stroke-dasharray="2 2"/><rect x="12" y="28" width="40" height="8" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"/>',
+    'FIREPLACE-02': FIREPLACE_WALL + '<rect x="20" y="4" width="24" height="32" fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"/><rect x="25" y="20" width="14" height="10" fill="#2b2622" stroke="var(--stone-line)" stroke-width="1.1"/>',
   };
-  const FIREPLACE_FORM_ICONS = {
-    'with-shelf': FIREPLACE_PORTAL + FIREPLACE_SHELF,
-    'without-shelf': FIREPLACE_PORTAL,
-  };
-  // The form picked and the entered sizes, per fireplace type -- both survive
-  // switching between types (like a facade's).
-  const fireplaceFormByType = {};
+  // The entered sizes and the ticked options, per kind of fireplace -- both
+  // survive switching between kinds; a kind seen for the first time starts
+  // with its own options (a portal with a shelf, a cladding without).
   const fireplaceSizesByType = {};
+  const fireplaceTicksByType = {};
   const fireplaceFieldsOwner = { typeId: null };
   const facadeFormByType = {};
   const facadeQtyByType = {};
@@ -2730,6 +2725,8 @@
   // DimensionDiagram.rectLayout (dimension-diagram.js): реальное соотношение
   // сторон, размерные линии -- на отступе от краёв фигуры, наконечники --
   // ровно на её границах, всё внутри схемы.
+  // The fireplace's diagram has its own, wider frame (drawFireplaceDiagram).
+  const FIREPLACE_VIEW = { width: 360, height: 236 };
   function updateDimDiagram() {
     const l = parseFloat(lengthInput.value) || 0;
     const w = parseFloat(widthInput.value) || 0;
@@ -2739,6 +2736,20 @@
     updateStepCountTexts();
     const facadeType = currentFacadeType();
     document.getElementById('dimFacadeG').style.display = facadeType ? '' : 'none';
+    const fireplaceKind = currentFireplaceType();
+    document.getElementById('dimFireplaceG').style.display = fireplaceKind ? '' : 'none';
+    const frame = fireplaceKind ? FIREPLACE_VIEW : DimensionDiagram.VIEW;
+    const svgEl = document.getElementById('dimSvg');
+    svgEl.setAttribute('viewBox', '0 0 ' + frame.width + ' ' + frame.height);
+    svgEl.setAttribute('width', String(frame.width));
+    svgEl.setAttribute('height', String(frame.height));
+    if (fireplaceKind) {
+      dimRectG.style.display = 'none';
+      dimStairG.style.display = 'none';
+      dimHintEl.hidden = true;
+      drawFireplaceDiagram(fireplaceKind);
+      return;
+    }
     if (facadeType) {
       dimRectG.style.display = 'none';
       dimStairG.style.display = 'none';
@@ -3899,8 +3910,6 @@
     typeCardGrid.innerHTML = '';
     stairRiserField.hidden = true;
     syncStepCountField();
-    // A product with no type step keeps no fireplace form.
-    renderFireplaceForms();
     if (product.hideVariantStep) return;
     const rows = getSubcategoriesForProduct(product.label);
     const cards = TYPE_CARDS[productKey] || [];
@@ -3974,7 +3983,6 @@
     markSelected(typeCardGrid, typeCardIndex);
     if (!stairRiserField.hidden) markSelected(stairRiserGrid, (selectedProductKey === 'stupeni' ? stupeniRiserBox : stairRisersInput).checked ? 1 : 0);
     renderFacadeForms();
-    renderFireplaceForms();
     // The size fields/labels follow the new type BEFORE the change event
     // recalculates, so the estimate never mixes the new type with the old
     // type's sizes.
@@ -4031,82 +4039,48 @@
     return selectedProductKey === 'kaminy' ? FireplaceModel.getType(productSubcategorySelect.value) : null;
   }
 
-  // Every size of the chosen fireplace form is entered (the Далее gate) --
-  // never yet: the page has no fireplace size fields so far.
+  // Every size of the chosen fireplace and its options is entered and right (the Далее gate).
   function fireplaceSizesComplete() {
     const type = currentFireplaceType();
     return !!type && FireplaceModel.readFireplaceConfig(document, type.id).complete;
   }
 
-  // The chosen type's form cards -- only for a type with several forms (the
-  // portal: С полкой / Без полки); the choice goes to #fireplace-form, which
-  // constructor-state.js reads.
-  function renderFireplaceForms() {
-    const field = document.getElementById('fireplaceFormField');
-    const grid = document.getElementById('fireplaceFormGrid');
-    const formInput = document.getElementById(FireplaceModel.FORM_FIELD);
-    const type = currentFireplaceType();
-    grid.innerHTML = '';
-    if (!type) {
-      field.hidden = true;
-      formInput.value = '';
-      return;
-    }
-    const formId = FireplaceModel.getForm(type, fireplaceFormByType[type.id]).id;
-    formInput.value = formId;
-    field.hidden = type.forms.length < 2;
-    if (field.hidden) return;
-    type.forms.forEach((form, i) => {
-      grid.appendChild(choiceCard({ title: form.title, desc: form.desc, icon: typeIcon(FIREPLACE_FORM_ICONS[form.id] || '') }, () => {
-        fireplaceFormByType[type.id] = form.id;
-        formInput.value = form.id;
-        markSelected(grid, i);
-        syncFireplaceFields();
-        calculate();
-      }));
-    });
-    markSelected(grid, type.forms.findIndex(f => f.id === formId));
-  }
-
-  // The size step for a fireplace: the chosen form's own fields (named, in
-  // its order, from fireplace-model.js) and the area note; the generic
-  // «Длина / Ширина» and their diagram are hidden (the 3D shows the sizes).
-  // For any other product: the reverse.
+  // The size step for a fireplace: the sizes of the kind and of its ticked
+  // options (named, in measuring order, from fireplace-model.js), the area
+  // note and the diagram; the generic «Длина / Ширина» are hidden.
   function syncFireplaceFields() {
     const type = currentFireplaceType();
     const fireplace = selectedProductKey === 'kaminy';
     const container = document.getElementById('fireplaceFields');
     container.hidden = !type;
     document.getElementById('fireplaceAreaNote').hidden = !type;
-    document.getElementById('dimDiagram').style.display = fireplace ? 'none' : '';
-    document.getElementById('dimStepSub').style.display = fireplace ? 'none' : '';
     if (fireplace) document.getElementById('dimGenericFields').hidden = true;
     if (!type) return;
-    // The size fields belong to one type at a time: keep the previous type's
-    // values, bring back this type's own (a portal's depth never becomes a
-    // podium's). Within a type the forms share their fields: «Вылет полки»
-    // stays for when the shelf comes back.
+    // The sizes and options belong to one kind at a time: keep the previous
+    // kind's, bring back this kind's own (or its defaults the first time).
     if (fireplaceFieldsOwner.typeId !== type.id) {
       const fieldIds = Object.values(FireplaceModel.PARAM_FIELDS);
+      const optionIds = FireplaceModel.OPTION_FIELDS;
       if (fireplaceFieldsOwner.typeId) {
         const saved = {};
         fieldIds.forEach(id => { saved[id] = document.getElementById(id).value; });
         fireplaceSizesByType[fireplaceFieldsOwner.typeId] = saved;
+        fireplaceTicksByType[fireplaceFieldsOwner.typeId] = FireplaceModel.readOptions(document);
       }
       const own = fireplaceSizesByType[type.id] || {};
       fieldIds.forEach(id => { document.getElementById(id).value = own[id] || ''; });
+      const options = fireplaceTicksByType[type.id] || type.defaults;
+      Object.entries(optionIds).forEach(([key, id]) => { document.getElementById(id).checked = !!options[key]; });
       fireplaceFieldsOwner.typeId = type.id;
     }
-    const form = FireplaceModel.getForm(type, document.getElementById(FireplaceModel.FORM_FIELD).value);
+    const active = new Set(FireplaceModel.activeParams(type, FireplaceModel.readOptions(document)).map(p => p.key));
     container.querySelectorAll('[data-fireplace-param]').forEach(row => {
-      const param = form.params.find(p => p.key === row.dataset.fireplaceParam);
-      row.hidden = !param;
-      if (!param) return;
+      const param = FireplaceModel.ALL_PARAMS.find(p => p.key === row.dataset.fireplaceParam);
+      row.hidden = !active.has(param.key);
       row.querySelector('.unit-label').textContent = param.label;
-      row.querySelector('input').placeholder = String(param.placeholderMm);
+      row.querySelector('input').placeholder = String(type.placeholders[param.key]);
       setTip(row.querySelector('.unit-label'), param.tip);   // what the size is, behind its «?» (the owner, 2026-10-21)
     });
-    form.params.forEach(p => container.appendChild(container.querySelector('[data-fireplace-param="' + p.key + '"]')));
     updateFireplaceAreaNote();
   }
 
@@ -4117,22 +4091,21 @@
     const type = currentFireplaceType();
     if (!type) return '';
     const cfg = FireplaceModel.readFireplaceConfig(document, type.id);
-    const form = FireplaceModel.getForm(type, cfg.form);
+    const active = FireplaceModel.activeParams(type, cfg.options);
     const bad = new Set(cfg.violations.flatMap(v => v.params));
     Object.entries(FireplaceModel.PARAM_FIELDS).forEach(([key, id]) => {
       document.getElementById(id).setAttribute('aria-invalid', bad.has(key) ? 'true' : 'false');
     });
     const parts = [];
-    if (cfg.missing.length === form.params.length) parts.push('Укажите размеры камина в миллиметрах.');
-    else if (cfg.missing.length) parts.push('Укажите: ' + cfg.missing.map(k => '«' + form.params.find(p => p.key === k).label + '»').join(', ') + '.');
+    if (cfg.missing.length === active.length) parts.push('Укажите размеры камина в миллиметрах.');
+    else if (cfg.missing.length) parts.push('Укажите: ' + cfg.missing.map(k => '«' + active.find(p => p.key === k).label + '»').join(', ') + '.');
     Array.from(new Set(cfg.violations.map(v => v.message))).forEach(m => parts.push(m));
     return parts.join(' ');
   }
 
-  // What the price covers -- and, once every size is right, the area it gives
-  // (no formula on the page, the owner 2026-10-15):
-  //   Площадь камня портала: 1,94 м²
-  //   Стоимость указана за каменный портал.
+  // Once every size is right, the area it gives (no formula on the page, the owner 2026-10-15):
+  //   Площадь камня портала: 3,32 м²
+  //   Площадь камня подиума: 1,98 м²
   function updateFireplaceAreaNote() {
     const type = currentFireplaceType();
     if (!type) return;
@@ -4145,7 +4118,95 @@
     };
     const lines = [];
     if (cfg.complete) lines.push(line('facade-area-total', type.areaTitle + ': ' + decimal2(cfg.areaM2) + ' м²'));
+    if (cfg.complete && cfg.podiumAreaM2 > 0) lines.push(line('facade-area-total', 'Площадь камня подиума: ' + decimal2(cfg.podiumAreaM2) + ' м²'));
     document.getElementById('fireplaceAreaNote').replaceChildren(...lines);
+  }
+
+  // The size diagram of a fireplace (2026-12-07, the owner: «у всех изделий
+  // есть поясняющая картинка, у каминов нет»): the front -- the stone around
+  // the firebox's door, the shelf and the podium when ticked -- with the
+  // overall width and height, the opening and its height above the bottom;
+  // on the right a side view against the wall with the depth and the
+  // projections. Until a size is entered its name stands for the number.
+  // Its own, wider frame (FIREPLACE_VIEW, by updateDimDiagram): the names are long and a
+  // fireplace has up to ten sizes.
+  //   front:  A above; B, then Ph, left; H, then e, right (two columns, so
+  //           no label stands on another); W in the stone above the opening,
+  //           or -- no room there -- under the floor with leaders; Pw under.
+  //   side:   the wall, C above, the shelf's projection above it, Pd under.
+  function drawFireplaceDiagram(type) {
+    const g = document.getElementById('dimFireplaceG');
+    const options = FireplaceModel.readOptions(document);
+    const raw = key => document.getElementById(FireplaceModel.PARAM_FIELDS[key]).value.trim();
+    const entered = key => raw(key) !== '' && Number.isFinite(Number(raw(key))) && Number(raw(key)) >= 0;
+    const size = key => (entered(key) && (Number(raw(key)) > 0 || key === 'openingBottom') ? Number(raw(key)) : type.placeholders[key]);
+    const label = key => (entered(key) ? Number(raw(key)) + ' мм' : FireplaceModel.ALL_PARAMS.find(p => p.key === key).label);
+    const STONE = 'fill="var(--stone)" stroke="var(--stone-line)" stroke-width="1.5"';
+    const WALL = 'fill="var(--wall)" stroke="var(--wall-line)" stroke-width="1.2"';
+    const FIRE = 'fill="#2b2622" stroke="var(--stone-line)" stroke-width="1.1"';
+    const LEADER = 'stroke="var(--muted)" stroke-width="0.8" stroke-dasharray="2 2" fill="none"';
+    const rect = (x, y, w, h, style) => '<rect x="' + x + '" y="' + y + '" width="' + Math.max(0, w) + '" height="' + Math.max(0, h) + '" ' + style + '/>';
+    const D2 = DimensionDiagram, V = FIREPLACE_VIEW;
+    const hDim = o => D2.svg(D2.horizontal(Object.assign({ view: V }, o)));
+    const vDim = o => D2.svg(D2.vertical(Object.assign({ view: V }, o)));
+    // Real proportions; a drawing never breaks on sizes that break a rule.
+    const A = size('width'), B = size('height'), C = size('depth');
+    const W = Math.min(size('openingWidth'), A * 0.8), e = Math.min(size('openingBottom'), B * 0.5);
+    const H = Math.min(size('openingHeight'), B * 0.9 - e);
+    const o = options.shelf ? size('shelfProjection') : 0;
+    const Pw = options.podium ? Math.max(size('podiumWidth'), A) : 0, Ph = options.podium ? size('podiumHeight') : 0;
+    const Pd = options.podium ? size('podiumProjection') : 0;
+    const floor = 172, shelfH = options.shelf ? 5 : 0, topMin = options.shelf ? 56 : 34;
+    const s = Math.min(120 / Math.max(A + 2 * o, Pw), (floor - topMin - shelfH) / (B + Ph));
+    const cx = 118, ph = options.podium ? Math.max(6, Ph * s) : 0, y0 = floor - ph;
+    const left = cx - A * s / 2, top = y0 - B * s;
+    let svg = '<path d="M8 ' + floor + ' H352" fill="none" stroke="var(--wall-line)" stroke-width="1.2"/>';
+    if (options.podium) svg += rect(cx - Pw * s / 2, y0, Pw * s, ph, STONE);
+    svg += rect(left, top, A * s, B * s, STONE);
+    const ox = cx - W * s / 2, oy = y0 - (e + H) * s;
+    svg += rect(ox, oy, W * s, H * s, FIRE) + rect(ox + 3, oy + 3, W * s - 6, H * s - 6, 'fill="none" stroke="#6b625a" stroke-width="0.8"');
+    const so = Math.max(o * s, options.shelf ? 3 : 0);
+    if (options.shelf) svg += rect(left - so, top - shelfH, A * s + 2 * so, shelfH, STONE);
+    const outerLeft = Math.min(left - so, options.podium ? cx - Pw * s / 2 : left);
+    const outerRight = cx + (cx - outerLeft);
+    svg += hDim({ x1: left, x2: left + A * s, edgeY: top - shelfH, side: 'above', text: label('width') });
+    svg += vDim({ y1: top, y2: y0, edgeX: outerLeft, text: label('height') });
+    if (options.podium) svg += vDim({ y1: y0, y2: floor, edgeX: outerLeft - 26, text: label('podiumHeight') });
+    svg += vDim({ y1: oy, y2: oy + H * s, edgeX: outerRight, side: 'right', text: label('openingHeight') });
+    if (e > 0) svg += vDim({ y1: oy + H * s, y2: y0, edgeX: outerRight + 26, side: 'right', text: label('openingBottom') });
+    // The opening's width: in the stone above it when its label fits there.
+    const wText = label('openingWidth');
+    let below = floor;
+    if (oy - top >= 24 && D2.textWidth(wText) <= A * s - 6) {
+      svg += hDim({ x1: ox, x2: ox + W * s, lineY: oy - 7, side: 'above', text: wText });
+    } else {
+      const wy = floor + 12;
+      svg += '<path d="M' + ox + ' ' + (oy + H * s) + ' V' + (wy + 3) + ' M' + (ox + W * s) + ' ' + (oy + H * s) + ' V' + (wy + 3) + '" ' + LEADER + '/>';
+      svg += hDim({ x1: ox, x2: ox + W * s, lineY: wy, text: wText });
+      below = wy + 12;
+    }
+    if (options.podium) svg += hDim({ x1: cx - Pw * s / 2, x2: cx + Pw * s / 2, edgeY: below, text: label('podiumWidth') });
+    // The side view: the wall on the left, the fireplace out to the right.
+    const wx = 252, s2 = Math.min(s, 72 / Math.max(C + o, C + Pd));
+    const sTop = floor - ph - B * s2;
+    // The wall ends just above the depth's line: no label crosses it.
+    const wallTop = sTop - shelfH - 13;
+    svg += rect(wx - 6, wallTop, 6, floor - wallTop, WALL);
+    if (options.podium) svg += rect(wx, floor - ph, (C + Pd) * s2, ph, STONE);
+    svg += rect(wx, sTop, C * s2, B * s2, STONE);
+    const shelfEnd = wx + Math.max((C + o) * s2, C * s2 + 3);
+    if (options.shelf) svg += rect(wx, sTop - shelfH, shelfEnd - wx, shelfH, STONE);
+    svg += hDim({ x1: wx, x2: wx + C * s2, edgeY: sTop - shelfH, side: 'above', text: label('depth') });
+    // A short projection keeps its label over (under) it: beside it would
+    // run into the depth or the front's labels.
+    if (options.shelf) {
+      svg += hDim({ x1: wx + C * s2, x2: shelfEnd, lineY: sTop - shelfH - 30, side: 'above', label: 'center',
+        text: entered('shelfProjection') ? 'полка ' + label('shelfProjection') : label('shelfProjection') });
+    }
+    if (options.podium) svg += hDim({ x1: wx + C * s2, x2: wx + (C + Pd) * s2, edgeY: floor, text: label('podiumProjection'), label: 'center' });
+    g.innerHTML = svg;
+    document.getElementById('dimSvg').setAttribute('aria-label', 'Схема: ' + type.title.toLowerCase() +
+      (options.shelf ? ', с полкой' : '') + (options.podium ? ', на подиуме' : ''));
   }
 
   // The size step for a facade: the chosen form's own fields (named, in its
@@ -4767,11 +4828,12 @@
     const facadeInfo = constructorState.productConfig.fasad ? FacadeModel.describeFacade(constructorState.productConfig.fasad) : null;
     const fireplaceInfo = constructorState.productConfig.kaminy ? FireplaceModel.describeFireplace(constructorState.productConfig.kaminy) : null;
     if (fireplaceInfo) {
-      // Камин: the type, a portal's form, each size under its own name, area.
+      // Камин: the kind, its options, each size under its own name, the areas.
       html += `Тип: <span>${escapeHtml(fireplaceInfo.typeLabel)}</span><br>`;
-      if (fireplaceInfo.formLabel) html += `Вид: <span>${escapeHtml(fireplaceInfo.formLabel)}</span><br>`;
+      if (fireplaceInfo.optionLabels.length) html += `Опции: <span>${escapeHtml(fireplaceInfo.optionLabels.join(', '))}</span><br>`;
       fireplaceInfo.params.forEach(p => { html += `${escapeHtml(p.label)}: <span>${p.valueMm} мм</span><br>`; });
       html += `${escapeHtml(fireplaceInfo.areaTitle)}: <span>${decimal2(fireplaceInfo.areaM2)} м²</span><br>`;
+      if (fireplaceInfo.podiumAreaM2 > 0) html += `Площадь камня подиума: <span>${decimal2(fireplaceInfo.podiumAreaM2)} м²</span><br>`;
     } else if (facadeInfo) {
       // Фасад: the type, form, each size under its own name, quantity, area.
       html += `Тип: <span>${escapeHtml(facadeInfo.typeLabel)}</span><br>`;
@@ -5158,12 +5220,21 @@
       calculate();
     });
   });
-  // «Камины»: every size field updates the area note, the error, the 3D and
-  // the estimate (calculate()).
+  // «Камины»: every size field updates the area note, the diagram, the
+  // error, the 3D and the estimate (calculate()); an option shows or hides
+  // its own sizes first.
   Object.values(FireplaceModel.PARAM_FIELDS).forEach(id => {
     document.getElementById(id).addEventListener('input', () => {
       dimsTouched = true;
       updateFireplaceAreaNote();
+      updateDimDiagram();
+      calculate();
+    });
+  });
+  Object.values(FireplaceModel.OPTION_FIELDS).forEach(id => {
+    document.getElementById(id).addEventListener('change', () => {
+      syncFireplaceFields();
+      updateDimDiagram();
       calculate();
     });
   });
@@ -5233,10 +5304,37 @@
     return node;
   }
 
+  // A fireplace's passport in today's terms (2026-12-07): «Подиум камина»
+  // (FIREPLACE-03) was a kind of its own -- now a portal with the podium on,
+  // its length and height the podium's; a portal's form «С полкой / Без
+  // полки» is the shelf option. A link carries only what differs from the
+  // page as it opened (both options off), so an option it does not name is off.
+  function passportFireplaceFields(fields) {
+    const out = {};
+    const legacy = FireplaceModel.legacyOptions(fields.productSubcategory);
+    Object.keys(fields).forEach(id => {
+      if (id === 'fireplace-form') return;
+      if (legacy && /^fireplace-(length|height|depth)$/.test(id)) return;
+      out[id] = fields[id];
+    });
+    if (legacy) {
+      out.productSubcategory = FireplaceModel.getType(fields.productSubcategory).id;
+      if (fields['fireplace-length']) out['fireplace-podium-width'] = fields['fireplace-length'];
+      if (fields['fireplace-height']) out['fireplace-podium-height'] = fields['fireplace-height'];
+    }
+    const opts = {
+      'fireplace-shelf': fields['fireplace-form'] ? (fields['fireplace-form'] === 'with-shelf' ? '1' : '0') : '0',
+      'fireplace-podium': legacy ? '1' : '0',
+    };
+    Object.entries(opts).forEach(([id, value]) => { if (out[id] === undefined) out[id] = value; });
+    return out;
+  }
+
   // A passport link: the client's choices back through the same controls a
   // click uses -- the type first (its cards render the forms and sizes the
   // rest fill), then every field in the page's order.
   function restorePassportChoices(fields) {
+    if (selectedProductKey === 'kaminy') fields = passportFireplaceFields(fields);
     if (fields.productSubcategory !== undefined) {
       const cards = TYPE_CARDS[selectedProductKey] || [];
       const index = cards.findIndex(c => c.ids.includes(fields.productSubcategory));
@@ -5253,11 +5351,6 @@
       if (id === 'facade-form') {
         const type = currentFacadeType();
         if (type) { facadeFormByType[type.id] = value; renderFacadeForms(); syncFacadeFields(); }
-        return;
-      }
-      if (id === 'fireplace-form') {
-        const type = currentFireplaceType();
-        if (type) { fireplaceFormByType[type.id] = value; renderFireplaceForms(); syncFireplaceFields(); }
         return;
       }
       if (id === 'productShape') { selectShapeCard(value); return; }

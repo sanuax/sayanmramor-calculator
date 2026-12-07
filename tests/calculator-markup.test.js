@@ -73,8 +73,9 @@ test('every TYPE_CARDS id is a catalog row of the same product, and every pickab
     const rows = RateCatalog.getSubcategoriesForProduct(PRODUCTS[productKey].label);
     assert.ok(cardIds[productKey].length > 0, productKey);
     cardIds[productKey].forEach(id => assert.ok(rows.some(r => r.id === id), productKey + ': card id ' + id + ' is a catalog row of this product'));
-    // The other way round: only the stair landing (STAIR-11, a detail of a staircase) has no card.
-    rows.forEach(r => assert.ok(cardIds[productKey].includes(r.id) || r.id === 'STAIR-11', productKey + ': catalog row ' + r.id + ' has no card'));
+    // The other way round: only the rates of a part of a product have no card -- the stair
+    // landing (STAIR-11) and the fireplace's podium (FIREPLACE-03, an option since 2026-12-07).
+    rows.forEach(r => assert.ok(cardIds[productKey].includes(r.id) || r.id === 'STAIR-11' || r.id === 'FIREPLACE-03', productKey + ': catalog row ' + r.id + ' has no card'));
   });
   // Kitchen and bath countertops pick their row by the form, not by a card.
   ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya'].forEach(productKey => {

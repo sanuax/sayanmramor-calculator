@@ -57,12 +57,15 @@
     return { x0, x1: x0 + w, y0: label.y - FONT.ascent, y1: label.y + FONT.descent };
   }
 
-  // Moves a label (never its line) so its whole box is inside the safe area.
-  function fitLabel(label) {
+  // Moves a label (never its line) so its whole box is inside the safe area
+  // of `view` (a drawing with its own, larger frame -- the fireplace's --
+  // passes it; every other drawing has the shared VIEW).
+  function fitLabel(label, view) {
+    const V = view || VIEW;
     const b = labelBox(label);
     let dx = 0, dy = 0;
-    if (b.x0 < SAFE) dx = SAFE - b.x0; else if (b.x1 > VIEW.width - SAFE) dx = VIEW.width - SAFE - b.x1;
-    if (b.y0 < SAFE) dy = SAFE - b.y0; else if (b.y1 > VIEW.height - SAFE) dy = VIEW.height - SAFE - b.y1;
+    if (b.x0 < SAFE) dx = SAFE - b.x0; else if (b.x1 > V.width - SAFE) dx = V.width - SAFE - b.x1;
+    if (b.y0 < SAFE) dy = SAFE - b.y0; else if (b.y1 > V.height - SAFE) dy = V.height - SAFE - b.y1;
     return Object.assign({}, label, { x: label.x + dx, y: label.y + dy });
   }
 
@@ -70,19 +73,21 @@
   // before its end (for a short line whose text would not fit under it).
   // `outside`: the arrows stand outside a short span, so a label beside it
   // starts past the arrow's stub.
-  function horizontalLabel(x1, x2, y, text, side, at, outside) {
+  function horizontalLabel(x1, x2, y, text, side, at, outside, view) {
     const below = side !== 'above';
     const baseline = below ? y + LABEL_GAP + FONT.ascent : y - LABEL_GAP - FONT.descent;
     const clear = outside ? ARROW.length + 4 : ARROW.length / 2;
-    if (at === 'after') return fitLabel({ x: Math.max(x1, x2) + clear + LABEL_GAP, y: y + FONT.ascent / 2 - 0.5, text, anchor: 'start' });
-    if (at === 'before') return fitLabel({ x: Math.min(x1, x2) - clear - LABEL_GAP, y: y + FONT.ascent / 2 - 0.5, text, anchor: 'end' });
-    return fitLabel({ x: (x1 + x2) / 2, y: baseline, text, anchor: 'middle' });
+    if (at === 'after') return fitLabel({ x: Math.max(x1, x2) + clear + LABEL_GAP, y: y + FONT.ascent / 2 - 0.5, text, anchor: 'start' }, view);
+    if (at === 'before') return fitLabel({ x: Math.min(x1, x2) - clear - LABEL_GAP, y: y + FONT.ascent / 2 - 0.5, text, anchor: 'end' }, view);
+    return fitLabel({ x: (x1 + x2) / 2, y: baseline, text, anchor: 'middle' }, view);
   }
 
   // A horizontal dimension from x1 to x2 (the measured boundaries), GAP
   // below (or above) the geometry edge at `edgeY` -- or exactly at `lineY`
   // when the line belongs inside the shape (a radius, a winder's depth).
+  // `o.view`: the drawing's own frame, when it is not VIEW.
   function horizontal(o) {
+    const V = o.view || VIEW;
     const x1 = Math.min(o.x1, o.x2), x2 = Math.max(o.x1, o.x2);
     const side = o.side || 'below';
     const labelSpace = LABEL_GAP + FONT.ascent + FONT.descent;
@@ -93,10 +98,10 @@
     const at = o.label || (outside ? 'after' : 'center');
     const room = at === 'after' || at === 'before' ? ARROW.halfWidth + FONT.ascent / 2 : labelSpace;
     y = side === 'below'
-      ? clamp(y, SAFE + ARROW.halfWidth, VIEW.height - SAFE - room)
-      : clamp(y, SAFE + room, VIEW.height - SAFE - ARROW.halfWidth);
-    const dim = { axis: 'x', x1, x2, y, side, outside, ends: o.ends || 'both' };
-    dim.label = o.text === undefined ? null : horizontalLabel(x1, x2, y, o.text, side, at, outside);
+      ? clamp(y, SAFE + ARROW.halfWidth, V.height - SAFE - room)
+      : clamp(y, SAFE + room, V.height - SAFE - ARROW.halfWidth);
+    const dim = { axis: 'x', x1, x2, y, side, outside, ends: o.ends || 'both', view: o.view || null };
+    dim.label = o.text === undefined ? null : horizontalLabel(x1, x2, y, o.text, side, at, outside, o.view);
     return dim;
   }
 
@@ -104,6 +109,7 @@
   // `edgeX`, or exactly at `lineX`. The label reads upward along the line,
   // or -- `label: 'beside'` -- horizontally beside it.
   function vertical(o) {
+    const V = o.view || VIEW;
     const y1 = Math.min(o.y1, o.y2), y2 = Math.max(o.y1, o.y2);
     const side = o.side || 'left';
     const beside = o.label === 'beside';
@@ -111,17 +117,17 @@
     const labelSpace = LABEL_GAP + (beside ? w : FONT.ascent + FONT.descent);
     let x = o.lineX !== undefined ? o.lineX : (side === 'left' ? o.edgeX - (o.gap || GAP) : o.edgeX + (o.gap || GAP));
     x = side === 'left'
-      ? clamp(x, SAFE + labelSpace, VIEW.width - SAFE - ARROW.halfWidth)
-      : clamp(x, SAFE + ARROW.halfWidth, VIEW.width - SAFE - labelSpace);
-    const dim = { axis: 'y', x, y1, y2, side, outside: y2 - y1 < MIN_INSIDE, ends: o.ends || 'both' };
+      ? clamp(x, SAFE + labelSpace, V.width - SAFE - ARROW.halfWidth)
+      : clamp(x, SAFE + ARROW.halfWidth, V.width - SAFE - labelSpace);
+    const dim = { axis: 'y', x, y1, y2, side, outside: y2 - y1 < MIN_INSIDE, ends: o.ends || 'both', view: o.view || null };
     if (o.text === undefined) {
       dim.label = null;
     } else if (beside) {
       const lx = side === 'left' ? x - LABEL_GAP : x + LABEL_GAP;
-      dim.label = fitLabel({ x: lx, y: (y1 + y2) / 2 + FONT.ascent / 2 - 0.5, text: o.text, anchor: side === 'left' ? 'end' : 'start' });
+      dim.label = fitLabel({ x: lx, y: (y1 + y2) / 2 + FONT.ascent / 2 - 0.5, text: o.text, anchor: side === 'left' ? 'end' : 'start' }, o.view);
     } else {
       const lx = side === 'left' ? x - LABEL_GAP - FONT.descent : x + LABEL_GAP + FONT.ascent;
-      dim.label = fitLabel({ x: lx, y: (y1 + y2) / 2, text: o.text, anchor: 'middle', rotate: true });
+      dim.label = fitLabel({ x: lx, y: (y1 + y2) / 2, text: o.text, anchor: 'middle', rotate: true }, o.view);
     }
     return dim;
   }
@@ -153,7 +159,8 @@
     const startArrow = dim.ends !== 'end', endArrow = dim.ends !== 'start';
     if (!dim.outside) return [along(lo, hi).concat([startArrow, endArrow])];
     // The stubs stay inside the viewBox (they are only lead-ins to the arrows).
-    const limit = dim.axis === 'x' ? VIEW.width : VIEW.height;
+    const V = dim.view || VIEW;
+    const limit = dim.axis === 'x' ? V.width : V.height;
     const stub = ARROW.length + 4;
     const out = [along(lo, hi).concat([false, false])];
     if (startArrow) out.push(along(Math.max(SAFE, lo - stub), lo).concat([false, true]));
@@ -178,8 +185,9 @@
     return b;
   }
 
-  function insideView(b) {
-    return b.x0 >= SAFE - 1e-9 && b.y0 >= SAFE - 1e-9 && b.x1 <= VIEW.width - SAFE + 1e-9 && b.y1 <= VIEW.height - SAFE + 1e-9;
+  function insideView(b, view) {
+    const V = view || VIEW;
+    return b.x0 >= SAFE - 1e-9 && b.y0 >= SAFE - 1e-9 && b.x1 <= V.width - SAFE + 1e-9 && b.y1 <= V.height - SAFE + 1e-9;
   }
 
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

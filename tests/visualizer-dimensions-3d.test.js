@@ -31,10 +31,12 @@ const FACADE = {
   'facade-projection': v(120), 'facade-opening-width': v(1200), 'facade-opening-height': v(1500), 'facade-frame': v(150), 'facade-quantity': v(2),
 };
 const FIRE = {
-  'fireplace-opening-width': v(900), 'fireplace-opening-height': v(700), 'fireplace-pier-width': v(250), 'fireplace-lintel-height': v(250),
-  'fireplace-depth': v(200), 'fireplace-shelf-projection': v(60), 'fireplace-cladding-width': v(1400), 'fireplace-cladding-height': v(2000),
-  'fireplace-firebox-width': v(700), 'fireplace-firebox-height': v(600), 'fireplace-firebox-bottom': v(400), 'fireplace-length': v(1600), 'fireplace-height': v(150),
+  'fireplace-width': v(1500), 'fireplace-height': v(1200), 'fireplace-depth': v(450), 'fireplace-opening-width': v(700),
+  'fireplace-opening-height': v(550), 'fireplace-opening-bottom': v(150), 'fireplace-shelf-projection': v(60),
+  'fireplace-podium-width': v(1900), 'fireplace-podium-projection': v(400), 'fireplace-podium-height': v(100),
 };
+const fireOptions = (shelf, podium) => ({ 'fireplace-shelf': { checked: shelf }, 'fireplace-podium': { checked: podium } });
+const FIRE_BASE = ['fireplace-width', 'fireplace-height', 'fireplace-depth', 'fireplace-opening-width', 'fireplace-opening-height', 'fireplace-opening-bottom'];
 const type = (id, extra) => Object.assign({ productSubcategory: v(id) }, extra || {});
 
 // [what, product, entered values, every field that must have a dimension]
@@ -79,13 +81,13 @@ const CASES = [
   ['cornice', 'fasad', type('FACADE-07', FACADE), ['facade-length', 'facade-height', 'facade-projection']],
   ['belt', 'fasad', type('FACADE-08', FACADE), ['facade-length', 'facade-height', 'facade-projection']],
   ['decor', 'fasad', type('FACADE-05', FACADE), ['facade-width', 'facade-height']],
-  ['portal with a shelf', 'kaminy', type('FIREPLACE-01', Object.assign({ 'fireplace-form': v('with-shelf') }, FIRE)),
-    ['fireplace-opening-width', 'fireplace-opening-height', 'fireplace-pier-width', 'fireplace-lintel-height', 'fireplace-depth', 'fireplace-shelf-projection']],
-  ['portal without a shelf', 'kaminy', type('FIREPLACE-01', Object.assign({ 'fireplace-form': v('without-shelf') }, FIRE)),
-    ['fireplace-opening-width', 'fireplace-opening-height', 'fireplace-pier-width', 'fireplace-lintel-height', 'fireplace-depth']],
-  ['cladding', 'kaminy', type('FIREPLACE-02', FIRE),
-    ['fireplace-cladding-width', 'fireplace-cladding-height', 'fireplace-depth', 'fireplace-firebox-width', 'fireplace-firebox-height', 'fireplace-firebox-bottom']],
-  ['podium', 'kaminy', type('FIREPLACE-03', FIRE), ['fireplace-length', 'fireplace-height', 'fireplace-depth']],
+  ['portal with a shelf and a podium', 'kaminy', type('FIREPLACE-01', Object.assign(fireOptions(true, true), FIRE)),
+    FIRE_BASE.concat(['fireplace-shelf-projection', 'fireplace-podium-width', 'fireplace-podium-projection', 'fireplace-podium-height'])],
+  ['portal without a shelf', 'kaminy', type('FIREPLACE-01', Object.assign(fireOptions(false, false), FIRE)), FIRE_BASE],
+  ['cladding with a podium', 'kaminy', type('FIREPLACE-02', Object.assign(fireOptions(false, true), FIRE)),
+    FIRE_BASE.concat(['fireplace-podium-width', 'fireplace-podium-projection', 'fireplace-podium-height'])],
+  ['an old podium link', 'kaminy', type('FIREPLACE-03', Object.assign(fireOptions(false, false), FIRE)),
+    FIRE_BASE.concat(['fireplace-podium-width', 'fireplace-podium-projection', 'fireplace-podium-height'])],
 ];
 
 test('every entered size of every product, type and additional work has its dimension', () => {

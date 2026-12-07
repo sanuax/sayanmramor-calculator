@@ -373,12 +373,14 @@
     return specs;
   }
 
-  // A fireplace's rows: a portal's form, each size and the stone area.
+  // A fireplace's rows: its options (the shelf, the podium), each size and
+  // the stone areas -- the podium's apart, at its own rate.
   function fireplaceSpecs(f) {
     const specs = [];
-    if (f.formLabel) specs.push({ key: 'fireplace.form', label: 'Вид', value: f.formLabel, detail: '' });
+    if (f.optionLabels && f.optionLabels.length) specs.push({ key: 'fireplace.options', label: 'Опции', value: f.optionLabels.join(', '), detail: '' });
     f.params.forEach(p => specs.push({ key: 'fireplace.' + p.key, label: p.label, value: p.valueMm + ' мм', detail: '' }));
     specs.push({ key: 'fireplace.area', label: f.areaTitle, value: formatArea(f.areaM2), detail: '' });
+    if (f.podiumAreaM2 > 0) specs.push({ key: 'fireplace.podiumArea', label: 'Площадь камня подиума', value: formatArea(f.podiumAreaM2), detail: '' });
     return specs;
   }
 

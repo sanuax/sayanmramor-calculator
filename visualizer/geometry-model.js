@@ -403,16 +403,20 @@
   // The plate thickness T is the model's (FireplaceModel.PLATE_THICKNESS_M):
   // one number for whether sizes fit and for how the plates are drawn.
   const Fireplace = () => (isNode ? require('../fireplace-model.js') : globalRoot.FireplaceModel);
-  // How deep the dark firebox goes behind the fireplace's front.
-  const FIREBOX_DEPTH_M = 0.3;
-  // The glass of a closed firebox (облицовка короба).
-  const FIREBOX_GLASS_M = 0.01;
+  // The firebox insert (2026-12-07, a real fireplace): a factory box behind
+  // the stone, its door in the opening -- a black cast frame, a glass, the
+  // dark chamber with logs and fire behind it. Not stone, not priced.
+  const INSERT_FRAME_DEPTH_M = 0.02;   // the door frame, front to back
+  const INSERT_GLASS_M = 0.006;
+  const INSERT_WALL_GAP_M = 0.05;      // between the wall and the chamber's back
+  const FIREBOX_MIN_DEPTH_M = 0.12;
 
   // A plate from its priced face and its solid (x0..x1, y0..y1, z0..z1).
-  // `normal`: the axis the plate is thin along.
-  function plate(key, label, face, normal, [x0, x1], [y0, y1], [z0, z1]) {
+  // `normal`: the axis the plate is thin along. `ownRate`: the rate id of a
+  // part priced apart from the product (the podium), else null.
+  function plate(key, label, face, normal, [x0, x1], [y0, y1], [z0, z1], ownRate) {
     return {
-      key, label, count: 1,
+      key, label, count: 1, group: ownRate ? 'podium' : 'fireplace', ownRate: ownRate || null,
       lengthM: Math.max(face[0], face[1]), widthM: Math.min(face[0], face[1]), areaM2: face[0] * face[1],
       normal, center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [x1 - x0, y1 - y0, z1 - z0],
     };
@@ -422,131 +426,125 @@
     return { key, role, center: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [x1 - x0, y1 - y0, z1 - z0] };
   }
 
-  // Портал: piers (стойки) b wide either side of the W x H opening, the
-  // lintel (перемычка) h high over them, all d deep. The opening's reveals
-  // and the lintel's underside are stone. With a shelf, a plate (Wo + 2o) x
-  // (d + o) lies on top; without one, the lintel's top is a Wo x d plate that
-  // covers the lintel's front and sides from above. The dark firebox is set
-  // into the wall behind the opening (the wall is open there -- see
-  // scene-layout.js), so every reveal is seen whole.
-  function portalPlates(form, p, T) {
-    const W = p.openingWidth, H = p.openingHeight, b = p.pierWidth, h = p.lintelHeight, d = p.depth;
-    const zR = W / 2, zO = W / 2 + b, top = H + h;
-    const shelf = form.id === 'with-shelf';
-    const cap = shelf ? 0 : T;            // the top plate covers the lintel's upper edge
-    const front = [d - T, d], back = [0, d - T];
+  // The fireplace (both kinds are built alike; a portal and a cladding differ
+  // in their usual sizes and options): A wide, B high, C deep from the wall,
+  // standing on the floor or on the podium (y0). The front around the W x H
+  // opening (e above the bottom): two piers, the lintel and -- when e > 0 --
+  // the plinth; two sides as deep as the fireplace; on top the shelf, or a
+  // top plate that covers the front and sides from above. No reveals: the
+  // opening holds the firebox's door.
+  function fireplacePlates(p, o, T, y0) {
+    const A = p.width, B = p.height, C = p.depth, W = p.openingWidth, H = p.openingHeight, e = p.openingBottom;
+    const zA = A / 2, zW = W / 2, s = (A - W) / 2, cap = o.shelf ? 0 : T;
+    const top = y0 + B, front = [C - T, C], back = [0, C - T];
     const plates = [
-      plate('portal-pier-left', 'Лицевая стойка', [H, b], 'x', front, [0, H], [-zO, -zR]),
-      plate('portal-pier-right', 'Лицевая стойка', [H, b], 'x', front, [0, H], [zR, zO]),
-      plate('portal-pier-side-left', 'Боковина стойки', [H, d], 'z', back, [0, H], [-zO, -zO + T]),
-      plate('portal-pier-side-right', 'Боковина стойки', [H, d], 'z', back, [0, H], [zO - T, zO]),
-      plate('portal-opening-left', 'Откос проёма', [H, d], 'z', back, [0, H], [-zR - T, -zR]),
-      plate('portal-opening-right', 'Откос проёма', [H, d], 'z', back, [0, H], [zR, zR + T]),
-      plate('portal-lintel-front', 'Лицевая перемычка', [W + 2 * b, h], 'x', front, [H, top - cap], [-zO, zO]),
-      plate('portal-lintel-side-left', 'Боковина перемычки', [h, d], 'z', back, [H, top - cap], [-zO, -zO + T]),
-      plate('portal-lintel-side-right', 'Боковина перемычки', [h, d], 'z', back, [H, top - cap], [zO - T, zO]),
-      plate('portal-lintel-bottom', 'Низ перемычки', [W, d], 'y', back, [H, H + T], [-zR, zR]),
+      plate('fireplace-pier-left', 'Стойка слева от проёма', [B, s], 'x', front, [y0, top - cap], [-zA, -zW]),
+      plate('fireplace-pier-right', 'Стойка справа от проёма', [B, s], 'x', front, [y0, top - cap], [zW, zA]),
+      plate('fireplace-lintel', 'Перемычка над проёмом', [W, B - e - H], 'x', front, [y0 + e + H, top - cap], [-zW, zW]),
     ];
-    if (shelf) {
-      const o = p.shelfProjection;
-      plates.push(plate('portal-shelf', 'Полка', [W + 2 * b + 2 * o, d + o], 'y', [0, d + o], [top, top + T], [-zO - o, zO + o]));
-    } else {
-      plates.push(plate('portal-lintel-top', 'Верх перемычки', [W + 2 * b, d], 'y', [0, d], [top - T, top], [-zO, zO]));
-    }
-    return {
-      plates,
-      visual: [visualBox('firebox', 'metal', [-FIREBOX_DEPTH_M, 0], [0, H], [-zR, zR])],
-      // The wall is open behind the opening, for the firebox set into it.
-      wallOpening: { zMin: -zR, zMax: zR, yMin: 0, yMax: H, depthM: FIREBOX_DEPTH_M },
-      extent: { widthM: W + 2 * b + (shelf ? 2 * p.shelfProjection : 0), heightM: top + (shelf ? T : 0), depthM: d + (shelf ? p.shelfProjection : 0) },
-    };
-  }
-
-  // Облицовка короба: a front around the centred firebox (left, right, above
-  // and -- when it does not start at the floor -- below) and two sides Db
-  // deep; the box's top is not clad. The firebox sits behind the front,
-  // glazed; its reveals are not stone.
-  function claddingPlates(p, T) {
-    const Wb = p.claddingWidth, Hb = p.claddingHeight, D = p.depth;
-    const W = p.fireboxWidth, H = p.fireboxHeight, e = p.fireboxBottom;
-    const zF = W / 2, zB = Wb / 2, front = [D - T, D], back = [0, D - T];
-    const plates = [
-      plate('cladding-front-left', 'Лицевая панель слева от топки', [Hb, (Wb - W) / 2], 'x', front, [0, Hb], [-zB, -zF]),
-      plate('cladding-front-right', 'Лицевая панель справа от топки', [Hb, (Wb - W) / 2], 'x', front, [0, Hb], [zF, zB]),
-      plate('cladding-front-top', 'Лицевая панель над топкой', [W, Hb - e - H], 'x', front, [e + H, Hb], [-zF, zF]),
-    ];
-    // A firebox from the floor has no panel under it -- never a zero-high plate.
-    if (e > 0) plates.push(plate('cladding-front-bottom', 'Лицевая панель под топкой', [W, e], 'x', front, [0, e], [-zF, zF]));
+    // An opening from the very bottom has no plinth -- never a zero-high plate.
+    if (e > 0) plates.push(plate('fireplace-plinth', 'Цоколь под проёмом', [W, e], 'x', front, [y0, y0 + e], [-zW, zW]));
     plates.push(
-      plate('cladding-side-left', 'Боковина короба', [Hb, D], 'z', back, [0, Hb], [-zB, -zB + T]),
-      plate('cladding-side-right', 'Боковина короба', [Hb, D], 'z', back, [0, Hb], [zB - T, zB]),
+      plate('fireplace-side-left', 'Боковина', [B, C], 'z', back, [y0, top - cap], [-zA, -zA + T]),
+      plate('fireplace-side-right', 'Боковина', [B, C], 'z', back, [y0, top - cap], [zA - T, zA]),
     );
-    const fireboxBack = Math.max(0, D - T - FIREBOX_DEPTH_M);
-    return {
-      plates,
-      visual: [
-        visualBox('firebox', 'metal', [fireboxBack, D - T], [e, e + H], [-zF, zF]),
-        visualBox('firebox-glass', 'glass', [D - T, D - T + FIREBOX_GLASS_M], [e, e + H], [-zF, zF]),
-      ],
-      wallOpening: null,
-      extent: { widthM: Wb, heightM: Hb, depthM: D },
-    };
+    if (o.shelf) {
+      const s2 = p.shelfProjection;
+      plates.push(plate('fireplace-shelf', 'Каминная полка', [A + 2 * s2, C + s2], 'y', [0, C + s2], [top, top + T], [-zA - s2, zA + s2]));
+    } else {
+      plates.push(plate('fireplace-top', 'Верхняя плита', [A, C], 'y', [0, C], [top - T, top], [-zA, zA]));
+    }
+    return plates;
   }
 
-  // Подиум: the top covers the front and sides from above; the front covers
-  // the sides' front edges. The back stands against the wall.
-  function podiumPlates(p, T) {
-    const L = p.length, D = p.depth, Hp = p.height, z = L / 2;
-    return {
-      plates: [
-        plate('podium-top', 'Верх подиума', [L, D], 'y', [0, D], [Hp - T, Hp], [-z, z]),
-        plate('podium-front', 'Лицевая грань подиума', [L, Hp], 'x', [D - T, D], [0, Hp - T], [-z, z]),
-        plate('podium-side-left', 'Боковина подиума', [D, Hp], 'z', [0, D - T], [0, Hp - T], [-z, -z + T]),
-        plate('podium-side-right', 'Боковина подиума', [D, Hp], 'z', [0, D - T], [0, Hp - T], [z - T, z]),
-      ],
-      visual: [],
-      wallOpening: null,
-      extent: { widthM: L, heightM: Hp, depthM: D },
-    };
+  // The podium under the fireplace, Pw wide, reaching Pd in front of it: the
+  // top covers the front and sides from above, the front the sides' edges.
+  // The back stands against the wall. Priced at its own rate.
+  function podiumPlates(p, T, rate) {
+    const Pw = p.podiumWidth, D = p.depth + p.podiumProjection, Ph = p.podiumHeight, z = Pw / 2;
+    return [
+      plate('podium-top', 'Верх подиума', [Pw, D], 'y', [0, D], [Ph - T, Ph], [-z, z], rate),
+      plate('podium-front', 'Лицевая грань подиума', [Pw, Ph], 'x', [D - T, D], [0, Ph - T], [-z, z], rate),
+      plate('podium-side-left', 'Боковина подиума', [D, Ph], 'z', [0, D - T], [0, Ph - T], [-z, -z + T], rate),
+      plate('podium-side-right', 'Боковина подиума', [D, Ph], 'z', [0, D - T], [0, Ph - T], [z - T, z], rate),
+    ];
   }
 
-  // { ok, type, form, plates, visual, areaM2, missing, violations, ... } --
+  // The firebox insert in the opening: its door sits against the back of the
+  // stone front (x = C - T), a frame of four bars, the glass inside them and
+  // a handle; the chamber (dark inside, logs, fire) reaches back to a gap at
+  // the wall. Everything inside the opening and the fireplace's depth.
+  function insertParts(p, T, y0) {
+    const C = p.depth, W = p.openingWidth, H = p.openingHeight;
+    const yB = y0 + p.openingBottom, yT = yB + H, zW = W / 2, xd = C - T;
+    const f = Math.min(0.045, W * 0.08, H * 0.08);           // the frame's bars
+    const fx = [xd - INSERT_FRAME_DEPTH_M, xd];
+    const chamberBack = Math.min(INSERT_WALL_GAP_M, xd - INSERT_FRAME_DEPTH_M - FIREBOX_MIN_DEPTH_M);
+    const handleZ = zW - f - 0.03;
+    return [
+      visualBox('firebox', 'firebox', [Math.max(0, chamberBack), xd - INSERT_FRAME_DEPTH_M], [yB + f, yT - f], [-zW + f, zW - f]),
+      visualBox('insert-frame-top', 'insert-frame', fx, [yT - f, yT], [-zW, zW]),
+      visualBox('insert-frame-bottom', 'insert-frame', fx, [yB, yB + f], [-zW, zW]),
+      visualBox('insert-frame-left', 'insert-frame', fx, [yB + f, yT - f], [-zW, -zW + f]),
+      visualBox('insert-frame-right', 'insert-frame', fx, [yB + f, yT - f], [zW - f, zW]),
+      visualBox('insert-glass', 'insert-glass', [xd - INSERT_FRAME_DEPTH_M / 2 - INSERT_GLASS_M / 2, xd - INSERT_FRAME_DEPTH_M / 2 + INSERT_GLASS_M / 2], [yB + f, yT - f], [-zW + f, zW - f]),
+      visualBox('insert-handle', 'insert-frame', [xd, xd + 0.018], [yB + H * 0.35, yB + H * 0.65], [handleZ - 0.012, handleZ]),
+    ];
+  }
+
+  // { ok, type, form, options, plates, visual, areaM2, podiumAreaM2, ... } --
   // fireplace-model.js alone decides whether the sizes make a fireplace,
-  // plates included (its `plateRules`); a fireplace it rejects gets no
-  // plates at all, never a clipped or impossible shape.
-  function fireplacePlan(type, form, params) {
+  // plates included; a fireplace it rejects gets no plates at all, never a
+  // clipped or impossible shape. `areaM2` is the fireplace at its kind's
+  // rate, `podiumAreaM2` the plates with their own rate.
+  function fireplacePlan(type, form, params, options) {
     const F = Fireplace();
     const T = F.PLATE_THICKNESS_M;
-    const check = F.checkConstraints(type, form, params);
+    const o = { shelf: !!(options && options.shelf), podium: !!(options && options.podium) };
+    const check = F.checkConstraints(type, form, params, o);
     if (!check.ok) {
       return {
-        ok: false, type: type ? type.key : null, form: form ? form.id : null, thicknessM: T,
-        plates: [], visual: [], areaM2: 0, wallOpening: null, extent: null,
+        ok: false, type: type ? type.key : null, form: form ? form.id : null, options: o, thicknessM: T,
+        plates: [], visual: [], areaM2: 0, podiumAreaM2: 0, wallOpening: null, extent: null,
         missing: check.missing, violations: check.violations,
       };
     }
-    const built = type.key === 'portal' ? portalPlates(form, params, T)
-      : type.key === 'cladding' ? claddingPlates(params, T)
-        : podiumPlates(params, T);
-    const areaM2 = built.plates.reduce((s, pl) => s + pl.areaM2 * pl.count, 0);
-    return Object.assign({ ok: true, type: type.key, form: form.id, thicknessM: T, areaM2, missing: [], violations: [] }, built);
+    const p = params;
+    const y0 = o.podium ? p.podiumHeight : 0;
+    const plates = fireplacePlates(p, o, T, y0).concat(o.podium ? podiumPlates(p, T, F.PODIUM_RATE_ID) : []);
+    const sum = list => list.reduce((s, pl) => s + pl.areaM2 * pl.count, 0);
+    const shelfO = o.shelf ? p.shelfProjection : 0;
+    return {
+      ok: true, type: type.key, form: form.id, options: o, thicknessM: T,
+      plates, visual: insertParts(p, T, y0),
+      areaM2: sum(plates.filter(pl => !pl.ownRate)), podiumAreaM2: sum(plates.filter(pl => pl.ownRate)),
+      // The wall behind is whole: the firebox stands inside the fireplace.
+      wallOpening: null,
+      extent: {
+        widthM: Math.max(p.width + 2 * shelfO, o.podium ? p.podiumWidth : 0),
+        heightM: y0 + p.height + (o.shelf ? T : 0),
+        depthM: Math.max(p.depth + shelfO, o.podium ? p.depth + p.podiumProjection : 0),
+      },
+      missing: [], violations: [],
+    };
   }
 
-  // «Камины» for the 3D: exactly the client's type, form and sizes once
-  // they are all in and form a real fireplace; until then the form's
-  // placeholder sizes (as a facade does) -- never a half-built one.
+  // «Камины» for the 3D: exactly the client's kind, options and sizes once
+  // they are all in and form a real fireplace; until then the kind's
+  // placeholder sizes with the client's options -- never a half-built one.
   function buildFireplace(state) {
     const F = Fireplace();
     const cfg = state.productConfig ? state.productConfig.kaminy : null;
     const type = F.getType(cfg ? cfg.typeId : typeId(state)) || F.FIREPLACE_TYPES[0];
-    const form = F.getForm(type, cfg ? cfg.form : null);
-    const own = cfg && cfg.complete ? fireplacePlan(type, form, cfg.params) : null;
+    const form = F.getForm(type);
+    const options = Object.assign({}, cfg && cfg.options ? cfg.options : type.defaults);
+    const own = cfg && cfg.complete ? fireplacePlan(type, form, cfg.params, options) : null;
     const placeholder = {};
-    form.params.forEach(p => { placeholder[p.key] = p.placeholderMm / 1000; });
+    F.activeParams(type, options).forEach(p => { placeholder[p.key] = type.placeholders[p.key] / 1000; });
     const useOwn = !!(own && own.ok);
     return {
-      type: type.key, form: form.id, params: useOwn ? cfg.params : placeholder,
-      plan: useOwn ? own : fireplacePlan(type, form, placeholder),
+      type: type.key, form: form.id, options, params: useOwn ? cfg.params : placeholder,
+      plan: useOwn ? own : fireplacePlan(type, form, placeholder, options),
       placeholder: !useOwn, cameraPreset: type.cameraPreset,
     };
   }
@@ -620,7 +618,7 @@
 
   return {
     buildGeometryModel, stairPlan, stairPath, marchesFor, sillPlan, radiusWallPlan, polygonArea,
-    fireplacePlan, FIREBOX_DEPTH_M,
+    fireplacePlan,
     STAIR_SHAPES, STEP_VARIANTS, SILL_VARIANTS, STAIR_MARCHES, MARCH_RANGE, U_FLIGHT_GAP_M, MIN_TREAD_DEPTH_M,
   };
 });

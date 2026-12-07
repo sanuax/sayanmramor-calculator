@@ -687,12 +687,12 @@
     }
 
     // The product's own work (изготовление, монтаж, полировка) is counted on
-    // its main parts; a stair's landings (pieces 'landing') at their own
-    // rates (rates.landingRates, STAIR-11); parts with their own rates are
-    // counted separately.
+    // its main parts; the pieces with their own rate (`ownRate`: a stair's
+    // landings, a podium) at rates.landingRates; groups with their
+    // own rates are counted separately.
     const options = { installEnabled, polishEnabled, complexEnabled, lightEnabled, measureEnabled, deliveryEnabled };
     const landingArea = job.pieces
-      ? job.pieces.filter(p => p.key === 'landing' && (p.group || 'main') === 'main')
+      ? job.pieces.filter(p => p.ownRate && (p.group || 'main') === 'main')
         .reduce((s, p) => s + p.areaM2 * Math.max(0, Math.round(p.count || 1)), 0)
       : 0;
     const mainArea = jobArea(job, 'main') - landingArea;

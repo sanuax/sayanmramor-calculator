@@ -384,36 +384,32 @@
 
   // ---- fireplaces -------------------------------------------------------------
 
+  // Every size the client entered, on the stone it measures: the overall
+  // width, height and depth, the opening (its width, height and height above
+  // the bottom), the shelf's projection and the podium's three sizes.
   function fireplaceDims(model) {
     const fp = model.fireplace;
     if (!fp || fp.placeholder || !fp.plan || !fp.plan.ok) return [];
-    const P = fp.params, T = fp.plan.thicknessM, field = key => 'fireplace-' + kebab(key), out = [];
-    const d = (key, a, b, o, opts) => dim(field(key), P[key], a, b, o, opts);
-    if (fp.type === 'portal') {
-      const W = P.openingWidth, H = P.openingHeight, b = P.pierWidth, h = P.lintelHeight, D = P.depth;
-      const zR = W / 2, zO = zR + b;
-      out.push(d('openingWidth', [D, H, -zR], [D, H, zR], [0, -1, 0]));
-      out.push(d('openingHeight', [D, 0, -zR], [D, H, -zR], [0, 0, 1]));
-      out.push(d('pierWidth', [D, 0, zR], [D, 0, zO], [1, 0, 0]));
-      out.push(d('lintelHeight', [D, H, zO], [D, H + h, zO], [0, 0, 1]));
-      out.push(d('depth', [0, 0, -zO], [D, 0, -zO], [0, 0, -1]));
-      if (fp.form === 'with-shelf') {
-        const o = P.shelfProjection, top = H + h + T;
-        out.push(d('shelfProjection', [D + o, top, zO], [D + o, top, zO + o], UP));
-      }
-    } else if (fp.type === 'cladding') {
-      const Wb = P.claddingWidth, Hb = P.claddingHeight, D = P.depth, W = P.fireboxWidth, H = P.fireboxHeight, e = P.fireboxBottom;
-      out.push(d('claddingWidth', [D, Hb, -Wb / 2], [D, Hb, Wb / 2], UP));
-      out.push(d('claddingHeight', [D, 0, Wb / 2], [D, Hb, Wb / 2], [0, 0, 1]));
-      out.push(d('depth', [0, 0, -Wb / 2], [D, 0, -Wb / 2], [0, 0, -1]));
-      out.push(d('fireboxWidth', [D, e + H, -W / 2], [D, e + H, W / 2], [0, -1, 0]));
-      out.push(d('fireboxHeight', [D, e, -W / 2], [D, e + H, -W / 2], [0, 0, 1]));
-      if (e > 0) out.push(d('fireboxBottom', [D, 0, W / 2], [D, e, W / 2], [1, 0, 0]));
-    } else {
-      const L = P.length, Hp = P.height, D = P.depth;
-      out.push(d('length', [D, Hp, -L / 2], [D, Hp, L / 2], UP));
-      out.push(d('height', [D, 0, L / 2], [D, Hp, L / 2], [0, 0, 1]));
-      out.push(d('depth', [0, 0, -L / 2], [D, 0, -L / 2], [0, 0, -1]));
+    const P = fp.params, T = fp.plan.thicknessM, o = fp.plan.options || {}, field = key => 'fireplace-' + kebab(key), out = [];
+    const d = (key, a, b, dir, opts) => dim(field(key), P[key], a, b, dir, opts);
+    const A = P.width, B = P.height, C = P.depth, W = P.openingWidth, H = P.openingHeight, e = P.openingBottom;
+    const y0 = o.podium ? P.podiumHeight : 0, top = y0 + B, yB = y0 + e, zA = A / 2, zW = W / 2;
+    const above = top + (o.shelf ? T : 0);
+    out.push(d('width', [C, above, -zA], [C, above, zA], UP));
+    out.push(d('height', [C, y0, zA], [C, top, zA], [0, 0, 1]));
+    out.push(d('depth', [0, y0, -zA], [C, y0, -zA], [0, 0, -1]));
+    out.push(d('openingWidth', [C, yB + H, -zW], [C, yB + H, zW], [0, -1, 0]));
+    out.push(d('openingHeight', [C, yB, -zW], [C, yB + H, -zW], [0, 0, 1]));
+    if (e > 0) out.push(d('openingBottom', [C, y0, zW], [C, yB, zW], [1, 0, 0]));
+    if (o.shelf) {
+      const s = P.shelfProjection;
+      out.push(d('shelfProjection', [C + s, above, zA], [C + s, above, zA + s], UP));
+    }
+    if (o.podium) {
+      const Pw = P.podiumWidth, D = C + P.podiumProjection, Ph = P.podiumHeight;
+      out.push(d('podiumWidth', [D, Ph, -Pw / 2], [D, Ph, Pw / 2], [1, 0, 0]));
+      out.push(d('podiumProjection', [C, Ph, Pw / 2], [D, Ph, Pw / 2], [0, 0, 1]));
+      out.push(d('podiumHeight', [D, 0, -Pw / 2], [D, Ph, -Pw / 2], [0, 0, -1]));
     }
     return out;
   }

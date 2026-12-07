@@ -604,6 +604,10 @@ function buildMaterials(desc) {
     ember: new THREE.MeshBasicMaterial({ color: '#ff6a1f' }),
     flame: new THREE.MeshBasicMaterial({ map: flameTexture(), color: new THREE.Color(1.5, 1.05, 0.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     emberGlow: new THREE.MeshBasicMaterial({ map: glowTexture(), color: new THREE.Color(1.3, 0.55, 0.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+    // The firebox insert's door (2026-12-07): a black cast-iron frame and a clear glass with a
+    // faint dark tint and a glossy reflection, the fire seen through it.
+    'insert-frame': new THREE.MeshStandardMaterial({ color: '#151515', roughness: 0.55, metalness: 0.55, envMapIntensity: 0.8 }),
+    'insert-glass': new THREE.MeshPhysicalMaterial({ color: '#2a2622', roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.4 }),
     // Stair structure (concrete) -- visibly not stone, so stone risers read.
     body: new THREE.MeshStandardMaterial({ color: '#66686a', roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }),
     // Warm plaster: lighter than the studio so a wall reads as a wall, darker

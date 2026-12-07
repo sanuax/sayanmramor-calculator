@@ -394,10 +394,11 @@
     // The product as it is cut (product-parts.js): its pieces or surface,
     // the sizes still missing, and the parts with their own rates.
     const job = state.product ? Parts().buildJob(state) : null;
-    // A stair's landings (pieces 'landing') are priced at STAIR-11, not at
-    // the type's rate (pricing.js calculatePrice).
-    const hasLandings = !!(job && job.pieces && job.pieces.some(p => p.key === 'landing'));
-    const landing = hasLandings ? (catalog.getProductRates('STAIR-11') || NO_RATES) : null;
+    // Parts with their own rate (a piece's `ownRate`: a stair's landings at
+    // STAIR-11, a fireplace's podium at FIREPLACE-03) are priced at it, not
+    // at the type's rate (pricing.js calculatePrice). Kept as `landingRates`.
+    const ownRatePiece = job && job.pieces ? job.pieces.find(p => p.ownRate) : null;
+    const landing = ownRatePiece ? (catalog.getProductRates(ownRatePiece.ownRate) || NO_RATES) : null;
 
     const rates = {
       fabricationRatePerM2: times(typeRates.fabricationRatePerM2, k),

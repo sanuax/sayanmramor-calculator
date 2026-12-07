@@ -75,6 +75,7 @@
     // «Камины» (fireplace-model.js FIREPLACE_TYPES): единица -- м² камня плит.
     productRow('FIREPLACE-01', 'Камины', 'Портал', 40000, 60000, 30000),
     productRow('FIREPLACE-02', 'Камины', 'Облицовка короба', 40000, 60000, 30000),
+    // FIREPLACE-03 -- the podium, an option of any fireplace (its plates, 2026-12-07).
     productRow('FIREPLACE-03', 'Камины', 'Подиум', 25000, 30000, 20000),
   ];
 

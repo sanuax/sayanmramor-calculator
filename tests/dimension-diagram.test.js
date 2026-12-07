@@ -157,3 +157,24 @@ test('the page draws every dimension through dimension-diagram.js -- no hand-pla
   ['DimensionDiagram.rectLayout', 'DimensionDiagram.horizontal', 'DimensionDiagram.vertical', 'D2.radius'].forEach(call =>
     assert.ok(html.includes(call), call));
 });
+
+test('a drawing with its own, wider frame (the fireplace): lines and labels are kept inside THAT frame', () => {
+  const view = { width: 360, height: 236 };
+  // Near the right edge of the wide frame: the shared 260-unit frame would
+  // pull it back, the drawing's own frame keeps it where it is drawn.
+  const h = D.horizontal({ x1: 300, x2: 340, edgeY: 200, text: '1500 мм', view });
+  assert.ok(D.insideView(D.bounds(h), view), JSON.stringify(D.bounds(h)));
+  assert.ok(!D.insideView(D.bounds(h)), 'outside the shared frame');
+  close(h.y, 210, 'line GAP under the edge');
+  const v = D.vertical({ y1: 40, y2: 200, edgeX: 320, side: 'right', text: 'Высота проёма', view });
+  assert.ok(D.insideView(D.bounds(v), view), JSON.stringify(D.bounds(v)));
+  close(v.x, 330, 'line GAP right of the edge');
+  // A long label near x = 257: the shared frame pulls it in, the wide frame
+  // leaves it centred on its line.
+  const shared = D.horizontal({ x1: 220, x2: 250, edgeY: 100, text: 'Ширина проёма' });
+  const wide = D.horizontal({ x1: 220, x2: 250, edgeY: 100, text: 'Ширина проёма', view });
+  close(wide.label.x, 235, 'centred in the wide frame');
+  assert.ok(shared.label.x < 235 && D.insideView(D.bounds(shared)), 'pulled into the shared frame');
+  assert.match(html, /const FIREPLACE_VIEW = \{ width: 360, height: 236 \};/);
+  assert.match(html, /svgEl\.setAttribute\('viewBox', '0 0 ' \+ frame\.width \+ ' ' \+ frame\.height\)/);
+});

@@ -4,8 +4,8 @@
 // and (null) rates, how ConstructorState reads it, and -- the point of this
 // stage -- what the price is with no company rate: the stone is priced, the
 // work and the total are left to the manager, never a free «0 ₽» work.
-// Offered in the configurator: its card, the type step, a portal's form
-// (stage 7.1) and its own size fields (stage 7.2).
+// Offered in the configurator: its card, the type step and its own size
+// fields with the shelf and the podium as options (2026-12-07 reference rework).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,13 +20,13 @@ const Pricing = require('../pricing.js');
 const GeometryModel = require('../visualizer/geometry-model.js');
 
 const { PRODUCTS, hasAdditionalWork } = ProductTypes;
-const { PARAM_FIELDS, FORM_FIELD } = FireplaceModel;
+const { PARAM_FIELDS, OPTION_FIELDS } = FireplaceModel;
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, (msg || '') + ': ' + a + ' vs ' + b);
 
 const portal = FireplaceModel.getTypeByKey('portal');
 const cladding = FireplaceModel.getTypeByKey('cladding');
-const podium = FireplaceModel.getTypeByKey('podium');
-const PORTAL = { openingWidth: 900, openingHeight: 700, pierWidth: 250, lintelHeight: 250, depth: 200, shelfProjection: 60 };
+const PORTAL = { width: 1500, height: 1200, depth: 450, openingWidth: 700, openingHeight: 550, openingBottom: 150, shelfProjection: 60 };
+const SHELF = { shelf: true };
 
 // Everything another product might have left on the page: generic sizes, a
 // quantity, a shape, extras, cuts, edges and every option ticked.
@@ -39,8 +39,12 @@ const LEFTOVERS = {
   'opt-complex': { checked: true }, 'opt-polish': { checked: true }, 'opt-install': { checked: true },
 };
 
-function fireplaceFields(type, formId, sizesMm) {
-  const v = { productSubcategory: { value: type.id }, [FORM_FIELD]: { value: formId || '' } };
+// The page's fields of a fireplace: the kind, its option boxes (the kind's
+// defaults unless given) and the sizes in mm.
+function fireplaceFields(type, options, sizesMm) {
+  const o = Object.assign({}, type.defaults, options || {});
+  const v = { productSubcategory: { value: type.id } };
+  Object.entries(OPTION_FIELDS).forEach(([k, id]) => { v[id] = { checked: !!o[k] }; });
   Object.entries(sizesMm).forEach(([k, mm]) => { v[PARAM_FIELDS[k]] = { value: String(mm) }; });
   return v;
 }
@@ -52,7 +56,7 @@ function stateFor(key, values) {
 
 // None of the shared option boxes ticked.
 const NO_OPTIONS = { 'opt-complex': { checked: false }, 'opt-polish': { checked: false }, 'opt-install': { checked: false } };
-const portalState = extra => stateFor('kaminy', Object.assign({}, LEFTOVERS, fireplaceFields(portal, 'with-shelf', PORTAL), extra || {}));
+const portalState = extra => stateFor('kaminy', Object.assign({}, LEFTOVERS, fireplaceFields(portal, SHELF, PORTAL), extra || {}));
 
 function inputsFor(state) {
   return ConstructorState.buildPricingInputs(state, { catalog: RateCatalog });
@@ -83,15 +87,15 @@ test('PRODUCTS.kaminy: «Камины», cut as pieces, its own camera angle', (
   assert.notEqual(k.allowSeam, false);
 });
 
-test('«Камины» are the three approved types: портал (с полкой / без полки), облицовка короба, подиум', () => {
+test('«Камины» are two kinds: портал and облицовка короба; the shelf and the podium are options', () => {
   assert.deepEqual(FireplaceModel.FIREPLACE_TYPES.map(t => [t.id, t.key, t.title]), [
     ['FIREPLACE-01', 'portal', 'Каминный портал'],
     ['FIREPLACE-02', 'cladding', 'Облицовка каминного короба'],
-    ['FIREPLACE-03', 'podium', 'Подиум камина'],
   ]);
-  assert.deepEqual(portal.forms.map(f => [f.id, f.title]), [['with-shelf', 'С полкой'], ['without-shelf', 'Без полки']]);
-  // The type step lists exactly these, from the catalog (as for every product).
+  assert.deepEqual(FireplaceModel.OPTIONS.map(o => o.label), ['Каминная полка', 'Подиум']);
+  // The catalog keeps FIREPLACE-03: the podium's own rate, no card of its own.
   assert.deepEqual(RateCatalog.getSubcategoriesForProduct(PRODUCTS.kaminy.label).map(r => r.id), ['FIREPLACE-01', 'FIREPLACE-02', 'FIREPLACE-03']);
+  assert.equal(FireplaceModel.PODIUM_RATE_ID, 'FIREPLACE-03');
 });
 
 test('«Камины» get none of another product\'s capabilities: no edge, countertop extras or shape -- but the shared options', () => {
@@ -144,14 +148,14 @@ test('?product=kaminy selects the fireplace through its card', () => {
   ['constructor-state.js', 'visualizer/geometry-model.js', 'product-parts.js'].forEach(src => assert.ok(at('fireplace-model.js') < at(src), src));
   // Everything the synchronous bootstrap reaches is declared before it (TDZ).
   const bootstrap = html.indexOf('const initialProductKey');
-  ['const FIREPLACE_TYPE_ICONS', 'const FIREPLACE_FORM_ICONS', 'const fireplaceFormByType', 'const fireplaceSizesByType', 'const fireplaceFieldsOwner', 'const TYPE_CARDS', 'const TYPE_STEP_TITLES']
+  ['const FIREPLACE_TYPE_ICONS', 'const fireplaceSizesByType', 'const fireplaceTicksByType', 'const fireplaceFieldsOwner', 'const TYPE_CARDS', 'const TYPE_STEP_TITLES']
     .forEach(decl => assert.ok(html.indexOf(decl) >= 0 && html.indexOf(decl) < bootstrap, decl));
 });
 
 test('the type step: «Тип камина», one card per fireplace type, into #productSubcategory', () => {
   assert.match(htmlBetween('const TYPE_STEP_TITLES = {', '};'), /kaminy: 'Тип камина'/);
   assert.match(html, /kaminy: FireplaceModel\.FIREPLACE_TYPES\.map\(t => \(\{ ids: \[t\.id\], title: t\.title, desc: t\.desc, icon: typeIcon\(FIREPLACE_TYPE_ICONS\[t\.id\] \|\| ''\) \}\)\)/);
-  assert.deepEqual(FireplaceModel.FIREPLACE_TYPES.map(t => t.title), ['Каминный портал', 'Облицовка каминного короба', 'Подиум камина']);
+  assert.deepEqual(FireplaceModel.FIREPLACE_TYPES.map(t => t.title), ['Каминный портал', 'Облицовка каминного короба']);
   const icons = htmlBetween('const FIREPLACE_TYPE_ICONS = {', '};');
   FireplaceModel.FIREPLACE_TYPES.forEach(t => assert.match(icons, new RegExp("'" + t.id + "':"), t.id));
   // Each card's catalog row is what the state keeps -- no parallel «fireplaceType».
@@ -165,21 +169,22 @@ test('the type step: «Тип камина», one card per fireplace type, into 
   });
 });
 
-test('a portal\'s form: С полкой / Без полки cards into #fireplace-form; the other types have one form', () => {
+test('no form cards any more: the shelf and the podium are boxes on the size step, each kind with its own defaults', () => {
   const typeStep = htmlBetween('data-step-id="type"', '</section>');
-  assert.match(typeStep, /<div class="choice-group" id="fireplaceFormField" hidden>/);
-  assert.match(typeStep, /<div class="choice-title" id="fireplaceFormTitle">Вид портала<\/div>/);
-  assert.match(typeStep, new RegExp('<input type="hidden" id="' + FORM_FIELD + '" value="">'));
-  assert.match(htmlBetween('function renderFireplaceForms()', '\n  }\n'), /field\.hidden = type\.forms\.length < 2;/);
-  assert.match(htmlBetween('const FIREPLACE_FORM_ICONS = {', '};'), /'with-shelf':[^]*'without-shelf':/);
-  assert.match(htmlBetween('function applyTypeSelection(', '\n  }\n'), /renderFireplaceForms\(\);/);
-  ['with-shelf', 'without-shelf'].forEach(formId => {
-    const state = stateFor('kaminy', { productSubcategory: { value: portal.id }, [FORM_FIELD]: { value: formId } });
-    assert.equal(state.productConfig.kaminy.form, formId);
-  });
-  assert.equal(stateFor('kaminy', { productSubcategory: { value: cladding.id }, [FORM_FIELD]: { value: 'cladding' } }).productConfig.kaminy.form, 'cladding');
-  assert.equal(stateFor('kaminy', { productSubcategory: { value: podium.id }, [FORM_FIELD]: { value: 'podium' } }).productConfig.kaminy.form, 'podium');
-  [cladding, podium].forEach(t => assert.equal(t.forms.length, 1, t.key));
+  assert.doesNotMatch(typeStep, /fireplaceFormField|fireplace-form/);
+  assert.doesNotMatch(html, /renderFireplaceForms|FIREPLACE_FORM_ICONS|'FIREPLACE-03':/);
+  const block = htmlBetween('<div class="dim-fields" id="fireplaceFields" hidden>', '<div class="dim-note" id="fireplaceAreaNote"');
+  assert.match(block, /<label class="checkbox-row fireplace-option" data-fireplace-option="shelf"><input type="checkbox" id="fireplace-shelf"> Каминная полка<\/label>/);
+  assert.match(block, /<label class="checkbox-row fireplace-option" data-fireplace-option="podium"><input type="checkbox" id="fireplace-podium"> Подиум<\/label>/);
+  // Each box stands right before its own sizes.
+  assert.ok(block.indexOf('id="fireplace-shelf"') < block.indexOf('id="fireplace-shelf-projection"'));
+  assert.ok(block.indexOf('id="fireplace-podium"') < block.indexOf('id="fireplace-podium-width"'));
+  // A kind seen for the first time starts with its own options; a box shows its sizes.
+  assert.match(fireplaceUi(), /const options = fireplaceTicksByType\[type\.id\] \|\| type\.defaults;/);
+  assert.match(html, /Object\.values\(FireplaceModel\.OPTION_FIELDS\)\.forEach\(id => \{\s*document\.getElementById\(id\)\.addEventListener\('change', \(\) => \{\s*syncFireplaceFields\(\);\s*updateDimDiagram\(\);\s*calculate\(\);/);
+  // The state reads the boxes.
+  assert.deepEqual(stateFor('kaminy', fireplaceFields(portal, { shelf: false, podium: true }, {})).productConfig.kaminy.options, { shelf: false, podium: true });
+  assert.deepEqual(stateFor('kaminy', fireplaceFields(cladding, null, {})).productConfig.kaminy.options, { shelf: false, podium: false });
 });
 
 test('no quantity and no countertop extras on a fireplace\'s steps', () => {
@@ -201,77 +206,85 @@ const ProductParts = require('../product-parts.js');
 const ResultModel = require('../result-model.js');
 const LeadPayload = require('../lead-payload.js');
 
-const CLADDING = { claddingWidth: 1600, claddingHeight: 2600, depth: 500, fireboxWidth: 900, fireboxHeight: 600, fireboxBottom: 400 };
-const PODIUM = { length: 1800, depth: 450, height: 200 };
+const CLADDING = { width: 1600, height: 2600, depth: 500, openingWidth: 700, openingHeight: 550, openingBottom: 500 };
+const PODIUM = { podiumWidth: 1900, podiumProjection: 400, podiumHeight: 100 };
 const VARIANTS = [
-  { name: 'портал с полкой', type: portal, form: 'with-shelf', sizes: Object.assign({}, PORTAL), area: 1.9352 },
-  { name: 'портал без полки', type: portal, form: 'without-shelf', sizes: Object.assign({}, PORTAL), area: 1.82 },
-  { name: 'облицовка короба', type: cladding, form: 'cladding', sizes: CLADDING, area: 6.22 },
-  { name: 'подиум', type: podium, form: 'podium', sizes: PODIUM, area: 1.35 },
+  { name: 'портал с полкой', type: portal, options: { shelf: true }, sizes: Object.assign({}, PORTAL), area: 3.3212, podiumArea: 0 },
+  { name: 'портал без полки', type: portal, options: { shelf: false }, sizes: Object.assign({}, PORTAL), area: 3.17, podiumArea: 0 },
+  { name: 'облицовка короба', type: cladding, options: {}, sizes: CLADDING, area: 7.175, podiumArea: 0 },
+  { name: 'портал с полкой и подиумом', type: portal, options: { shelf: true, podium: true }, sizes: Object.assign({}, PORTAL, PODIUM), area: 3.3212, podiumArea: 1.975 },
 ];
 const variantState = (v, overridesMm, extra) =>
-  stateFor('kaminy', Object.assign({}, fireplaceFields(v.type, v.form, Object.assign({}, v.sizes, overridesMm || {})), extra || {}));
-// The page script's fireplace block: from its size-field sync to the input listeners.
+  stateFor('kaminy', Object.assign({}, fireplaceFields(v.type, v.options, Object.assign({}, v.sizes, overridesMm || {})), extra || {}));
+// The page script's fireplace block: from the type lookup to the facade's size step.
 const fireplaceUi = () => htmlBetween('function currentFireplaceType()', '  // The size step for a facade:');
 
-test('the size fields: one «мм» number field per model size, named and ordered by the model', () => {
+test('the size fields: one «мм» number field per model size, named by the model, in measuring order', () => {
   const block = htmlBetween('<div class="dim-fields" id="fireplaceFields" hidden>', '<div class="dim-note" id="fireplaceAreaNote"');
+  const order = [...block.matchAll(/data-fireplace-param="([a-zA-Z]+)"/g)].map(m => m[1]);
+  assert.deepEqual(order, FireplaceModel.ALL_PARAMS.map(p => p.key));
   Object.entries(PARAM_FIELDS).forEach(([key, id]) => {
     const row = block.match(new RegExp('<div class="field-unit" data-fireplace-param="' + key + '">[^\\n]*'));
     assert.ok(row, key);
-    assert.match(row[0], new RegExp('<input type="number" id="' + id + '" min="' + (key === 'fireboxBottom' ? 0 : 1) + '" step="1" inputmode="numeric">'), key);
+    assert.match(row[0], new RegExp('<input type="number" id="' + id + '" min="' + (key === 'openingBottom' ? 0 : 1) + '" step="1" inputmode="numeric">'), key);
     assert.match(row[0], /<span class="unit">мм<\/span>/, key);
-    // The label and the hint are the model's own, set by the page script.
     assert.match(row[0], /<span class="unit-label"><\/span>/, key);
   });
   assert.match(fireplaceUi(), /row\.querySelector\('\.unit-label'\)\.textContent = param\.label;/);
-  assert.match(fireplaceUi(), /row\.querySelector\('input'\)\.placeholder = String\(param\.placeholderMm\);/);
-  // Wo = W + 2b is the model's: no field for it.
-  assert.doesNotMatch(block, /Итоговая ширина|outerWidth/);
-  const labels = v => FireplaceModel.getForm(v.type, v.form).params.map(p => p.label);
-  assert.deepEqual(labels(VARIANTS[0]), ['Ширина проёма', 'Высота проёма', 'Ширина простенка', 'Высота перемычки', 'Глубина портала', 'Вылет полки']);
-  assert.deepEqual(labels(VARIANTS[1]), ['Ширина проёма', 'Высота проёма', 'Ширина простенка', 'Высота перемычки', 'Глубина портала']);
-  assert.deepEqual(labels(VARIANTS[2]), ['Ширина короба', 'Высота короба', 'Глубина короба', 'Ширина топки', 'Высота топки', 'От пола до топки']);
-  assert.deepEqual(labels(VARIANTS[3]), ['Длина подиума', 'Глубина подиума', 'Высота подиума']);
-  // The generic «Длина / Ширина» and their diagram give way to these.
+  assert.match(fireplaceUi(), /row\.querySelector\('input'\)\.placeholder = String\(type\.placeholders\[param\.key\]\);/);
+  assert.match(fireplaceUi(), /row\.hidden = !active\.has\(param\.key\);/);
+  assert.deepEqual(FireplaceModel.BASE_PARAMS.map(p => p.label), ['Ширина', 'Высота', 'Глубина', 'Ширина проёма', 'Высота проёма', 'От низа до проёма']);
+  // The generic «Длина / Ширина» give way to these.
   assert.match(fireplaceUi(), /if \(fireplace\) document\.getElementById\('dimGenericFields'\)\.hidden = true;/);
 });
 
-test('millimetres in the fields -> metres in state.productConfig.kaminy, only the chosen form\'s sizes', () => {
-  // Every field filled -- only the chosen form's sizes reach its configuration.
+test('the size diagram: a fireplace draws its own front and side view, from the entered sizes or their names', () => {
+  assert.match(html, /<g id="dimFireplaceG" style="display:none"><\/g>/);
+  const update = htmlBetween('function updateDimDiagram()', '\n  }\n');
+  assert.match(update, /const fireplaceKind = currentFireplaceType\(\);[^]*drawFireplaceDiagram\(fireplaceKind\);\s*return;/);
+  const draw = htmlBetween('function drawFireplaceDiagram(type)', '\n  }\n');
+  ['width', 'height', 'depth', 'openingWidth', 'openingHeight', 'openingBottom', 'shelfProjection', 'podiumWidth', 'podiumProjection', 'podiumHeight']
+    .forEach(key => assert.match(draw, new RegExp("label\\('" + key + "'\\)"), key));
+  // Until a size is entered its name stands for the number (as a facade's).
+  assert.match(draw, /FireplaceModel\.ALL_PARAMS\.find\(p => p\.key === key\)\.label/);
+  assert.match(draw, /if \(options\.shelf\)/);
+  assert.match(draw, /if \(options\.podium\)/);
+  // The diagram is no longer hidden for a fireplace.
+  assert.doesNotMatch(html, /getElementById\('dimDiagram'\)\.style\.display = fireplace/);
+  // Every size input redraws it.
+  assert.match(html, /Object\.values\(FireplaceModel\.PARAM_FIELDS\)\.forEach\(id => \{\s*document\.getElementById\(id\)\.addEventListener\('input', \(\) => \{\s*dimsTouched = true;\s*updateFireplaceAreaNote\(\);\s*updateDimDiagram\(\);/);
+});
+
+test('millimetres in the fields -> metres in state.productConfig.kaminy, only the sizes of the kind and its ticked options', () => {
   const everything = {};
   Object.values(PARAM_FIELDS).forEach(id => { everything[id] = { value: '777' }; });
   VARIANTS.forEach(v => {
-    const cfg = variantState(v, null, Object.assign({}, everything, fireplaceFields(v.type, v.form, v.sizes))).productConfig.kaminy;
-    const form = FireplaceModel.getForm(v.type, v.form);
-    assert.deepEqual(Object.keys(cfg.params), form.params.map(p => p.key), v.name);
-    form.params.forEach(p => close(cfg.params[p.key], v.sizes[p.key] / 1000, v.name + ' ' + p.key));
-    assert.equal(cfg.form, v.form, v.name);
+    const cfg = variantState(v, null, Object.assign({}, everything, fireplaceFields(v.type, v.options, v.sizes))).productConfig.kaminy;
+    const active = FireplaceModel.activeParams(v.type, cfg.options);
+    assert.deepEqual(Object.keys(cfg.params), active.map(p => p.key), v.name);
+    active.forEach(p => close(cfg.params[p.key], v.sizes[p.key] / 1000, v.name + ' ' + p.key));
     assert.equal(cfg.complete, true, v.name);
     close(cfg.areaM2, v.area, v.name);
+    close(cfg.podiumAreaM2, v.podiumArea, v.name + ' podium');
   });
-  // A shelf left in its field is no part of a portal without one.
+  // A shelf left in its field is no part of a fireplace without one.
   const bare = variantState(VARIANTS[1], { shelfProjection: 60 }).productConfig.kaminy;
   assert.equal('shelfProjection' in bare.params, false);
 });
 
-test('the page keeps each type\'s own sizes, and a portal\'s shelf across its forms', () => {
+test('the page keeps each kind\'s own sizes and options', () => {
   const ui = fireplaceUi();
-  // Switching type: the previous type's values are put aside, this type's come back.
   assert.match(ui, /if \(fireplaceFieldsOwner\.typeId !== type\.id\) \{/);
   assert.match(ui, /fireplaceSizesByType\[fireplaceFieldsOwner\.typeId\] = saved;/);
+  assert.match(ui, /fireplaceTicksByType\[fireplaceFieldsOwner\.typeId\] = FireplaceModel\.readOptions\(document\);/);
   assert.match(ui, /const own = fireplaceSizesByType\[type\.id\] \|\| \{\};/);
-  // Only the chosen form's rows are shown -- the others stay hidden (and unread).
-  assert.match(ui, /row\.hidden = !param;/);
-  // Changing a portal's form re-syncs the fields (the shelf row) and recalculates.
-  assert.match(htmlBetween('function renderFireplaceForms()', '\n  }\n'), /syncFireplaceFields\(\);\s*calculate\(\);/);
   // Back/Next never clear a field: nothing in the step navigation touches them.
   assert.doesNotMatch(htmlBetween('stepBackBtn.addEventListener', 'function renderSubcategoryOptions'), /fireplace/i);
-  // With the shelf's value still in its field, the portal gets it back with its form.
-  const fields = fireplaceFields(portal, 'without-shelf', PORTAL);
+  // Unticking the shelf keeps its value for when it comes back.
+  const fields = fireplaceFields(portal, { shelf: false }, PORTAL);
   const doc = createFakeDoc(fields);
   assert.equal(FireplaceModel.readFireplaceConfig(doc, portal.id).complete, true);
-  fields[FORM_FIELD].value = 'with-shelf';
+  fields[OPTION_FIELDS.shelf].checked = true;
   close(FireplaceModel.readFireplaceConfig(doc, portal.id).params.shelfProjection, 0.06);
 });
 
@@ -282,41 +295,31 @@ test('incomplete or wrong sizes: missing, not a number, zero, negative -- from t
   assert.deepEqual(cfgOf(VARIANTS[0], { [PARAM_FIELDS.openingWidth]: { value: 'abc' } }).missing, ['openingWidth'], 'not a number = not entered');
   assert.deepEqual(cfgOf(VARIANTS[0], { [PARAM_FIELDS.openingWidth]: { value: '0' } }).violations.map(x => x.rule), ['positive']);
   assert.deepEqual(cfgOf(VARIANTS[0], { [PARAM_FIELDS.openingWidth]: { value: '-900' } }).violations.map(x => x.rule), ['positive']);
-  // «От пола до топки» may be 0 -- not below.
-  assert.equal(cfgOf(VARIANTS[2], { [PARAM_FIELDS.fireboxBottom]: { value: '0' } }).complete, true);
-  assert.deepEqual(cfgOf(VARIANTS[2], { [PARAM_FIELDS.fireboxBottom]: { value: '-1' } }).violations.map(x => x.rule), ['nonNegative']);
-  // An incomplete fireplace is cut as nothing (product-parts.js says what is missing).
+  // «От низа до проёма» may be 0 -- not below.
+  assert.equal(cfgOf(VARIANTS[2], { [PARAM_FIELDS.openingBottom]: { value: '0' } }).complete, true);
+  assert.deepEqual(cfgOf(VARIANTS[2], { [PARAM_FIELDS.openingBottom]: { value: '-1' } }).violations.map(x => x.rule), ['nonNegative']);
   const job = ProductParts.buildJob(variantState(VARIANTS[0], null, openingWidth));
   assert.deepEqual([job.pieces.length, job.missing], [0, ['fireplace:openingWidth']]);
-  // The page shows the model's own words: the missing sizes by name, then
-  // every broken rule's message -- no rule, number or formula of its own.
+  // The page shows the model's own words: the missing sizes by name, then every broken rule.
   const ui = fireplaceUi();
   assert.match(ui, /FireplaceModel\.readFireplaceConfig\(document, type\.id\)/);
   assert.match(ui, /cfg\.violations\.map\(v => v\.message\)/);
-  assert.match(ui, /cfg\.missing\.map\(k => '«' \+ form\.params\.find\(p => p\.key === k\)\.label \+ '»'\)/);
-  assert.doesNotMatch(ui, /0\.03|PLATE_THICKNESS|\.area\(|holds\(|plateRules|\.rules\b/);
-  // … shown in the calculator's own size error, while the sizes are wrong.
+  assert.match(ui, /cfg\.missing\.map\(k => '«' \+ active\.find\(p => p\.key === k\)\.label \+ '»'\)/);
+  assert.doesNotMatch(ui, /0\.03|PLATE_THICKNESS|holds\(/);
   assert.match(html, /if \(selectedProductKey === 'kaminy'\) dimError\.textContent = fireplaceError;/);
 });
 
-test('the model\'s constraints reach the page: fit, pier, depth, lintel, shelf, firebox, podium', () => {
-  const rulesOf = (v, overrides) => variantState(v, overrides).productConfig.kaminy.violations.map(x => x.rule + ':' + x.params.join('+'));
-  assert.deepEqual(rulesOf(VARIANTS[0], { pierWidth: 50 }), ['plateThickness:pierWidth']);
-  assert.deepEqual(rulesOf(VARIANTS[0], { depth: 30 }), ['plateThickness:depth']);
-  // The lintel: one plate under a shelf, two without.
-  assert.deepEqual(rulesOf(VARIANTS[0], { lintelHeight: 40 }), []);
-  assert.deepEqual(rulesOf(VARIANTS[1], { lintelHeight: 40 }), ['plateThickness:lintelHeight']);
-  assert.deepEqual(rulesOf(VARIANTS[0], { shelfProjection: 0 }), ['positive:shelfProjection']);
-  assert.deepEqual(rulesOf(VARIANTS[2], { fireboxWidth: 1700 }), ['fireboxWidth:fireboxWidth+claddingWidth']);
-  assert.deepEqual(rulesOf(VARIANTS[2], { fireboxHeight: 2300 }), ['fireboxHeight:fireboxBottom+fireboxHeight+claddingHeight']);
-  assert.deepEqual(rulesOf(VARIANTS[2], { fireboxWidth: 1560 }), ['plateThickness:fireboxWidth+claddingWidth']);
-  assert.deepEqual(rulesOf(VARIANTS[2], { depth: 30 }), ['plateThickness:depth']);
-  assert.deepEqual(rulesOf(VARIANTS[3], { depth: 30 }), ['plateThickness:depth']);
-  assert.deepEqual(rulesOf(VARIANTS[3], { height: 30 }), ['plateThickness:height']);
-  assert.deepEqual(rulesOf(VARIANTS[3], { length: 50 }), ['plateThickness:length']);
-  // The messages name the sizes as the fields do.
-  assert.equal(variantState(VARIANTS[0], { pierWidth: 50 }).productConfig.kaminy.violations[0].message,
-    'Размер «Ширина простенка» не оставляет места для каменных плит толщиной 30 мм.');
+test('the model\'s constraints reach the page: opening, stone beside and above it, depth, podium', () => {
+  const rulesOf = (v, overrides) => variantState(v, overrides).productConfig.kaminy.violations.map(x => x.rule);
+  assert.deepEqual(rulesOf(VARIANTS[0], { openingWidth: 1500 }), ['openingWidth']);
+  assert.deepEqual(rulesOf(VARIANTS[0], { openingWidth: 1450 }), ['pierWidth']);
+  assert.deepEqual(rulesOf(VARIANTS[0], { openingHeight: 1020 }), ['lintelHeight']);
+  assert.deepEqual(rulesOf(VARIANTS[0], { depth: 250 }), ['depth']);
+  assert.deepEqual(rulesOf(VARIANTS[0], { shelfProjection: 0 }), ['positive']);
+  assert.deepEqual(rulesOf(VARIANTS[3], { podiumWidth: 1400 }), ['podiumWidth']);
+  assert.deepEqual(rulesOf(VARIANTS[3], { podiumHeight: 30 }), ['podiumHeight']);
+  assert.equal(variantState(VARIANTS[0], { depth: 250 }).productConfig.kaminy.violations[0].message,
+    'Глубина меньше 300 мм: в камин не поместится топка.');
 });
 
 test('«Далее» on the size step: only a complete, valid fireplace goes on -- to «Опции» (the stone comes before the sizes since 2026-11-15)', () => {
@@ -326,16 +329,16 @@ test('«Далее» on the size step: only a complete, valid fireplace goes on 
   assert.equal(StepEngine.canAdvance('kaminy', 'dimensions', false), false);
   assert.equal(StepEngine.canAdvance('kaminy', 'dimensions', true), true);
   VARIANTS.forEach(v => assert.equal(variantState(v).productConfig.kaminy.complete, true, v.name));
-  assert.equal(variantState(VARIANTS[0], { pierWidth: 50 }).productConfig.kaminy.complete, false);
+  assert.equal(variantState(VARIANTS[0], { openingWidth: 1450 }).productConfig.kaminy.complete, false);
 });
 
 test('the 3D gets the entered sizes: state -> buildGeometryModel -> buildSceneLayout', () => {
+  const T = FireplaceModel.PLATE_THICKNESS_M;
   const EXPECTED = {
-    // Wo + 2o wide, H + h + one plate (the shelf) high, d + o deep.
-    'портал с полкой': { widthM: 0.9 + 0.5 + 0.12, heightM: 0.95 + 0.03, depthM: 0.26 },
-    'портал без полки': { widthM: 1.4, heightM: 0.95, depthM: 0.2 },
+    'портал с полкой': { widthM: 1.5 + 0.12, heightM: 1.2 + T, depthM: 0.45 + 0.06 },
+    'портал без полки': { widthM: 1.5, heightM: 1.2, depthM: 0.45 },
     'облицовка короба': { widthM: 1.6, heightM: 2.6, depthM: 0.5 },
-    'подиум': { widthM: 1.8, heightM: 0.2, depthM: 0.45 },
+    'портал с полкой и подиумом': { widthM: 1.9, heightM: 0.1 + 1.2 + T, depthM: 0.85 },
   };
   VARIANTS.forEach(v => {
     const model = GeometryModel.buildGeometryModel(variantState(v));
@@ -343,61 +346,77 @@ test('the 3D gets the entered sizes: state -> buildGeometryModel -> buildSceneLa
     assert.equal(plan.ok, true, v.name);
     Object.entries(EXPECTED[v.name]).forEach(([k, m]) => close(plan.extent[k], m, v.name + ' ' + k));
     close(plan.areaM2, v.area, v.name);
+    close(plan.podiumAreaM2, v.podiumArea, v.name);
     assert.equal(model.cameraPreset, 'front', v.name);
     const parts = SceneLayout.buildSceneLayout(model).parts;
-    // Stone plates 30 mm thick; the firebox only an image; the wall only context.
-    parts.filter(p => p.role === 'stone').forEach(p => close(Math.min(...p.size), FireplaceModel.PLATE_THICKNESS_M, v.name + ' ' + p.name));
+    parts.filter(p => p.role === 'stone').forEach(p => close(Math.min(...p.size), T, v.name + ' ' + p.name));
     assert.equal(parts.filter(p => p.role === 'stone').length, plan.plates.length, v.name);
     parts.filter(p => p.role !== 'stone').forEach(p => assert.ok(p.visualOnly || p.role === 'context', v.name + ' ' + p.name));
     assert.ok(!parts.some(p => /countertop|sink|cooktop|backsplash|island|edge/i.test(p.name || '')), v.name);
   });
-  // A size changed in its field changes the 3D.
-  const wider = GeometryModel.buildGeometryModel(variantState(VARIANTS[0], { openingWidth: 1200 })).fireplace.plan.extent;
-  close(wider.widthM, 1.2 + 0.5 + 0.12);
+  const wider = GeometryModel.buildGeometryModel(variantState(VARIANTS[1], { width: 1700 })).fireplace.plan.extent;
+  close(wider.widthM, 1.7);
 });
 
-test('the area, the pieces and the price of each variant: the model\'s area, the stone and the work of its own type (FIREPLACE-01..03)', () => {
+test('the area, the pieces and the price of each variant: the fireplace at its kind\'s rate, the podium at FIREPLACE-03', () => {
   VARIANTS.forEach(v => {
     const state = variantState(v);
     const job = ProductParts.buildJob(state);
-    close(job.pieces.reduce((s, p) => s + p.areaM2 * p.count, 0), v.area, v.name + ' pieces');
+    close(job.pieces.reduce((s, p) => s + p.areaM2 * p.count, 0), v.area + v.podiumArea, v.name + ' pieces');
     const r = priceOf(state);
     assert.equal(r.ok, true, v.name);
-    // The 30 mm plates are not added to the area paid for.
-    close(r.material.productAreaM2, v.area, v.name + ' priced area');
+    close(r.material.productAreaM2, v.area + v.podiumArea, v.name + ' priced area');
     assert.ok(r.subtotal > 0, v.name);
-    close(r.fabrication, RateCatalog.getProductRates(v.type.id).fabricationRatePerM2 * v.area, v.name + ' fabrication');
+    close(r.fabrication, RateCatalog.getProductRates(v.type.id).fabricationRatePerM2 * v.area +
+      RateCatalog.getProductRates('FIREPLACE-03').fabricationRatePerM2 * v.podiumArea, v.name + ' fabrication');
     assert.deepEqual(r.unpriced, [], v.name);
     close(r.total, r.subtotal + r.work, v.name + ' total');
   });
-  // Without a rate the page never shows such a price as «0 ₽»: the stone and the manager's note.
   const branch = htmlBetween('if (result.total === null) {', '\n    }\n');
   assert.match(branch, /'Камень: ≈ ' \+ formatRub\(result\.subtotal\) \+ '\. ' \+ result\.workNote/);
   assert.match(branch, /outcome: \{ kind: 'manual', reason: 'unpriced_work', message: warningOut\.textContent \}/);
   assert.match(html, /setPriceValue\(result\.total === null \? 'Нужно уточнить у менеджера' : '≈ ' \+ formatRub\(result\.total\) \+ '\*'\);/);
-  const pricing = ResultModel.summarizePricing({ kind: 'manual', reason: 'unpriced_work', message: 'Камень: ≈ 41 224 ₽. Стоимость изготовления уточнит менеджер.' }, null);
-  assert.deepEqual([pricing.status, pricing.total], ['manual', null]);
 });
 
-test('the Result and the request carry the fireplace -- never a «0 × 0 мм» size', () => {
-  const state = variantState(VARIANTS[0]);
+test('the Result and the request carry the fireplace with its options -- never a «0 × 0 мм» size', () => {
+  const state = variantState(VARIANTS[3]);
   const configuration = ResultModel.buildConfiguration({ state, productLabel: PRODUCTS.kaminy.label, subcategory: { id: portal.id, label: portal.title, unit: 'м²' }, edgeTitles: {} });
   assert.equal(configuration.dimensions, null);
   assert.deepEqual(configuration.fireplace, FireplaceModel.describeFireplace(state.productConfig.kaminy));
   const view = ResultModel.buildResultView(configuration);
-  assert.deepEqual(view.specs.map(s => s.key), ['type', 'fireplace.form', 'fireplace.openingWidth', 'fireplace.openingHeight',
-    'fireplace.pierWidth', 'fireplace.lintelHeight', 'fireplace.depth', 'fireplace.shelfProjection', 'fireplace.area']);
-  assert.equal(view.specs.find(s => s.key === 'fireplace.area').value, '1,94 м²');
-  assert.equal(view.note, 'Стоимость указана за каменный портал.');
+  assert.deepEqual(view.specs.map(s => s.key), ['type', 'fireplace.options', 'fireplace.width', 'fireplace.height', 'fireplace.depth',
+    'fireplace.openingWidth', 'fireplace.openingHeight', 'fireplace.openingBottom', 'fireplace.shelfProjection',
+    'fireplace.podiumWidth', 'fireplace.podiumProjection', 'fireplace.podiumHeight', 'fireplace.area', 'fireplace.podiumArea']);
+  assert.equal(view.specs.find(s => s.key === 'fireplace.options').value, 'Каминная полка, Подиум');
+  assert.equal(view.specs.find(s => s.key === 'fireplace.area').value, '3,32 м²');
+  assert.equal(view.specs.find(s => s.key === 'fireplace.podiumArea').value, '1,98 м²');
+  assert.equal(view.note, 'Стоимость указана за каменный портал с подиумом.');
+  // Without options: no options row, no podium row.
+  const plain = ResultModel.buildResultView(ResultModel.buildConfiguration({ state: variantState(VARIANTS[2]), productLabel: PRODUCTS.kaminy.label, subcategory: null, edgeTitles: {} }));
+  assert.ok(!plain.specs.some(s => s.key === 'fireplace.options' || s.key === 'fireplace.podiumArea'));
   const lead = LeadPayload.buildLeadPayload({ configuration, pricing: ResultModel.summarizePricing({ kind: 'manual', reason: 'unpriced_work', message: 'x' }, null), contact: { name: 'Имя', phone: '+7', comment: '' }, createdAt: null });
   assert.equal(lead.configuration.fireplace.typeId, portal.id);
+  assert.deepEqual(lead.configuration.fireplace.options, { shelf: true, podium: true });
   assert.equal(lead.configuration.dimensions, null);
-  assert.deepEqual([lead.pricing.status, lead.pricing.total], ['manual', null]);
+});
+
+test('an old passport link in today\'s terms: a «Подиум камина» is a portal on a podium, the form is the shelf', () => {
+  const fn = htmlBetween('function passportFireplaceFields(fields)', '\n  }\n');
+  assert.match(htmlBetween('function restorePassportChoices(fields)', '\n    if (fields.productSubcategory'), /if \(selectedProductKey === 'kaminy'\) fields = passportFireplaceFields\(fields\);/);
+  // Run the page's own function on old and new links.
+  const passportFireplaceFields = new Function('FireplaceModel', fn + '\n  }\n  return passportFireplaceFields;')(FireplaceModel);
+  assert.deepEqual(passportFireplaceFields({ productSubcategory: 'FIREPLACE-03', 'fireplace-height': '150', 'fireplace-length': '1800', 'fireplace-depth': '450' }),
+    { productSubcategory: 'FIREPLACE-01', 'fireplace-podium-width': '1800', 'fireplace-podium-height': '150', 'fireplace-shelf': '0', 'fireplace-podium': '1' });
+  assert.deepEqual(passportFireplaceFields({ productSubcategory: 'FIREPLACE-01', 'fireplace-form': 'with-shelf' }),
+    { productSubcategory: 'FIREPLACE-01', 'fireplace-shelf': '1', 'fireplace-podium': '0' });
+  // A new link names a ticked box; one it does not name was off.
+  assert.deepEqual(passportFireplaceFields({ productSubcategory: 'FIREPLACE-02', 'fireplace-podium': '1', 'fireplace-width': '1600' }),
+    { productSubcategory: 'FIREPLACE-02', 'fireplace-podium': '1', 'fireplace-width': '1600', 'fireplace-shelf': '0' });
 });
 
 test('the other 9 products: no fireplace in their configuration, their sizes as before', () => {
   Object.keys(PRODUCTS).filter(k => k !== 'kaminy').forEach(key => {
-    const state = stateFor(key, Object.assign({ width: { value: '600' }, length: { value: '2400' } }, fireplaceFields(portal, 'with-shelf', PORTAL)));
+    const state = stateFor(key, Object.assign({ width: { value: '600' }, length: { value: '2400' } }, fireplaceFields(portal, SHELF, PORTAL)));
     assert.equal(state.productConfig.kaminy, null, key);
     const configuration = ResultModel.buildConfiguration({ state, productLabel: PRODUCTS[key].label, subcategory: null, edgeTitles: {} });
     assert.equal(configuration.fireplace, null, key);
@@ -425,8 +444,8 @@ test('PRODUCT_STEPS.kaminy: type, stone, sizes, the shared options, result', () 
 // ---- the catalog ----------------------------------------------------------------
 
 test('a fireplace is priced at the row of its own type in the catalog -- never at another product rate', () => {
-  [[portal, 'with-shelf', PORTAL], [cladding, '', CLADDING], [podium, '', PODIUM]].forEach(([type, form, sizes]) => {
-    const { rates } = inputsFor(stateFor('kaminy', fireplaceFields(type, form, sizes)));
+  [[portal, PORTAL], [cladding, CLADDING]].forEach(([type, sizes]) => {
+    const { rates } = inputsFor(stateFor('kaminy', fireplaceFields(type, null, sizes)));
     const row = RateCatalog.getProductRates(type.id);
     // No stone chosen: the coefficient is x1.
     assert.deepEqual([rates.fabricationRatePerM2, rates.installationRatePerM2, rates.polishRatePerM2],
@@ -434,38 +453,37 @@ test('a fireplace is priced at the row of its own type in the catalog -- never a
   });
 });
 
-test('the catalog: FIREPLACE-01/02/03 by m² of stone (as priced), with the company rates (table v2)', () => {
+test('the catalog: FIREPLACE-01/02 by m² of stone, FIREPLACE-03 the podium\'s, with the company rates (table v2)', () => {
   const rows = RateCatalog.PRODUCT_SUBCATEGORIES.filter(r => r.categoryLabel === 'Камины');
   assert.deepEqual(rows.map(r => [r.id, r.shape, r.unit, r.fabricationRatePerM2, r.installationRatePerM2, r.polishRatePerM2]), [
     ['FIREPLACE-01', 'Портал', 'м²', 40000, 60000, 30000],
     ['FIREPLACE-02', 'Облицовка короба', 'м²', 40000, 60000, 30000],
     ['FIREPLACE-03', 'Подиум', 'м²', 25000, 30000, 20000],
   ]);
-  // The catalog ids are the model's type ids.
+  // The catalog ids are the model's type ids; FIREPLACE-03 (an old link) opens a portal.
   rows.forEach(r => assert.ok(FireplaceModel.getType(r.id), r.id));
+  assert.equal(FireplaceModel.getType('FIREPLACE-03'), portal);
   // No additional works were added for fireplaces.
   assert.ok(!RateCatalog.ADDITIONAL_WORKS.some(r => /камин/i.test(r.operation + r.variant)));
 });
 
 // ---- ConstructorState ----------------------------------------------------------------------
 
-test('ConstructorState reads a fireplace through fireplace-model: type, form, sizes, area', () => {
+test('ConstructorState reads a fireplace through fireplace-model: kind, options, sizes, area', () => {
   const state = portalState();
   const cfg = state.productConfig.kaminy;
   assert.equal(cfg.typeId, 'FIREPLACE-01');
   assert.equal(cfg.type, 'portal');
-  assert.equal(cfg.form, 'with-shelf');
+  assert.equal(cfg.form, 'portal');
+  assert.deepEqual(cfg.options, { shelf: true, podium: false });
   Object.entries(PORTAL).forEach(([k, mm]) => close(cfg.params[k], mm / 1000, k));
   assert.equal(cfg.complete, true);
-  close(cfg.areaM2, 1.9352);
-  assert.deepEqual(cfg, FireplaceModel.readFireplaceConfig(createFakeDoc(Object.assign({}, LEFTOVERS, fireplaceFields(portal, 'with-shelf', PORTAL))), 'FIREPLACE-01'));
-  // Every type and form.
-  const clad = stateFor('kaminy', fireplaceFields(cladding, '', { claddingWidth: 1600, claddingHeight: 2600, depth: 500, fireboxWidth: 900, fireboxHeight: 600, fireboxBottom: 0 })).productConfig.kaminy;
-  assert.deepEqual([clad.type, clad.form, clad.params.fireboxBottom, clad.complete], ['cladding', 'cladding', 0, true]);
-  const pod = stateFor('kaminy', fireplaceFields(podium, '', { length: 1800, depth: 450, height: 200 })).productConfig.kaminy;
-  assert.deepEqual([pod.type, pod.complete], ['podium', true]);
-  const bare = stateFor('kaminy', fireplaceFields(portal, 'without-shelf', PORTAL)).productConfig.kaminy;
-  assert.deepEqual([bare.form, 'shelfProjection' in bare.params], ['without-shelf', false]);
+  close(cfg.areaM2, 3.3212);
+  assert.deepEqual(cfg, FireplaceModel.readFireplaceConfig(createFakeDoc(Object.assign({}, LEFTOVERS, fireplaceFields(portal, SHELF, PORTAL))), 'FIREPLACE-01'));
+  const clad = stateFor('kaminy', fireplaceFields(cladding, null, Object.assign({}, CLADDING, { openingBottom: 0 }))).productConfig.kaminy;
+  assert.deepEqual([clad.type, clad.form, clad.params.openingBottom, clad.complete], ['cladding', 'cladding', 0, true]);
+  const bare = stateFor('kaminy', fireplaceFields(portal, { shelf: false }, PORTAL)).productConfig.kaminy;
+  assert.deepEqual([bare.options.shelf, 'shelfProjection' in bare.params], [false, false]);
 });
 
 test('nothing another product left on the page reaches a fireplace: sizes, quantity, shape, extras, edges', () => {
@@ -485,7 +503,7 @@ test('nothing another product left on the page reaches a fireplace: sizes, quant
 });
 
 test('switching products: the fireplace is only in a fireplace\'s state, and the other product is read as before', () => {
-  const values = Object.assign({}, LEFTOVERS, fireplaceFields(portal, 'with-shelf', PORTAL));
+  const values = Object.assign({}, LEFTOVERS, fireplaceFields(portal, SHELF, PORTAL));
   const countertop = stateFor('stoleshnitsa_kuhnya', values);
   assert.equal(countertop.productConfig.kaminy, null);
   assert.deepEqual([countertop.dimensions.widthM, countertop.dimensions.lengthM], [0.65, 2.4], 'its own sizes, as before');
@@ -498,7 +516,7 @@ test('switching products: the fireplace is only in a fireplace\'s state, and the
 test('buildPricingInputs for a fireplace: its plates as the job, no extras', () => {
   const state = portalState();
   const { job, areaM2, groupRates } = inputsFor(state);
-  const plan = GeometryModel.fireplacePlan(portal, portal.forms[0], state.productConfig.kaminy.params);
+  const plan = GeometryModel.fireplacePlan(portal, portal.forms[0], state.productConfig.kaminy.params, state.productConfig.kaminy.options);
   assert.deepEqual(job.pieces.map(p => p.key), plan.plates.map(p => p.key));
   close(job.mainAreaM2, plan.areaM2);
   assert.equal(areaM2, null, 'no width x length / facade area override -- the job is the area');
@@ -513,7 +531,7 @@ test('a fireplace with no rate: the stone is priced; the work and the total are 
   // The stone: laid out, priced.
   assert.ok(Number.isFinite(r.subtotal) && r.subtotal > 0);
   assert.ok(r.nSlabs >= 1);
-  close(r.material.productAreaM2, 1.9352, 'the fireplace\'s stone');
+  close(r.material.productAreaM2, 3.3212, 'the fireplace\'s stone');
   // The work is not «0 ₽» -- it is unknown.
   assert.equal(r.fabrication, null);
   assert.equal(r.work, null);
@@ -524,11 +542,11 @@ test('a fireplace with no rate: the stone is priced; the work and the total are 
   assert.equal(r.workNote, 'Стоимость изготовления уточнит менеджер.');
 });
 
-test('the same for every type of fireplace', () => {
+test('the same for every kind of fireplace, the podium too', () => {
   [
-    stateFor('kaminy', fireplaceFields(cladding, '', { claddingWidth: 1600, claddingHeight: 2600, depth: 500, fireboxWidth: 900, fireboxHeight: 600, fireboxBottom: 400 })),
-    stateFor('kaminy', fireplaceFields(podium, '', { length: 1800, depth: 450, height: 200 })),
-    stateFor('kaminy', fireplaceFields(portal, 'without-shelf', PORTAL)),
+    stateFor('kaminy', fireplaceFields(cladding, null, CLADDING)),
+    stateFor('kaminy', fireplaceFields(portal, { shelf: true, podium: true }, Object.assign({}, PORTAL, PODIUM))),
+    stateFor('kaminy', fireplaceFields(portal, { shelf: false }, PORTAL)),
   ].forEach(state => {
     const r = priceWithRates(state, NULL_RATES);
     assert.equal(r.ok, true, state.productConfig.kaminy.type);
@@ -669,7 +687,7 @@ test('no company rate: a ticked option is the manager\'s too -- never «0 ₽»,
 
 test('with a rate set, each option is priced once, by the shared rule', () => {
   const RATES = { fabricationRatePerM2: 40000, installationRatePerM2: 20000, polishRatePerM2: 10000 };
-  const area = 1.9352;
+  const area = 3.3212;
   const plain = priceWithRates(portalWith(), RATES);
   close(plain.fabrication, 40000 * area, 'fabrication');
   assert.deepEqual([plain.installation, plain.polish], [0, 0]);

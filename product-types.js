@@ -68,8 +68,8 @@
       }
     },
     stupeni:              { label: "Ступени", type: 'A', supportsEdgeWork: true, cameraPreset: 'iso-side-high' },
-    // «Камины» (fireplace-model.js): портал (с полкой / без полки), облицовка
-    // каминного короба, подиум -- each with its own sizes, always one piece;
+    // «Камины» (fireplace-model.js): портал и облицовка каминного короба, с
+    // полкой и подиумом по выбору (2026-12-07) -- one set of sizes, one piece;
     // cut as the stone plates of GeometryModel.fireplacePlan (product-parts.js).
     // No edge work and no countertop extras; the «Опции» step is the one every
     // product has (сложная форма, доп. полировка, монтаж -- FIREPLACE-01..03 in rate-catalog.js).
