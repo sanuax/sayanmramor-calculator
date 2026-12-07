@@ -513,15 +513,16 @@ test('Firefox: product scenes and stone photos grow smoothly on hover, at rest t
   assert.ok(at > 0);
   // after the flat hover rules it overrides (the same selectors), or it would lose to them
   assert.ok(at > html.indexOf('.stone-card:hover .stone-card-image img { transform: scale(1.06); }'));
-  assert.ok(at > html.indexOf('.product-card:hover .product-card-scene svg { transform: scale(1.035); }'));
+  const flat = html.indexOf('.product-card:hover .product-card-scene svg, .product-card:hover .product-card-scene > img { transform: scale(1.035); }');
+  assert.ok(flat > 0 && at > flat);
   const block = html.slice(at, html.indexOf('\n  }\n', at));
-  assert.match(block, /\.product-card:hover \.product-card-scene > svg \{ transform: scale\(1\.035\) perspective\(2000px\); \}/);
+  assert.match(block, /\.product-card:hover \.product-card-scene > svg, \.product-card:hover \.product-card-scene > img \{ transform: scale\(1\.035\) perspective\(2000px\); \}/);
   assert.match(block, /\.stone-card:hover \.stone-card-image img \{ transform: scale\(1\.06\) perspective\(2000px\); \}/);
   // nothing at rest: no perspective outside the hover rules
-  assert.doesNotMatch(html, /\.product-card-scene > svg \{ transform: perspective/);
+  assert.doesNotMatch(html, /\.product-card-scene > (svg|img) \{ transform: perspective/);
   assert.doesNotMatch(html, /\.stone-card-image img \{ transform: perspective/);
   // the other browsers keep their flat scale
-  assert.match(html, /\.product-card:hover \.product-card-scene svg \{ transform: scale\(1\.035\); \}/);
+  assert.match(html, /\.product-card:hover \.product-card-scene svg, \.product-card:hover \.product-card-scene > img \{ transform: scale\(1\.035\); \}/);
   assert.match(html, /\.stone-card:hover \.stone-card-image img \{ transform: scale\(1\.06\); \}/);
 });
 

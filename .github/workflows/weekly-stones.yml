@@ -36,7 +36,7 @@ env:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
 
@@ -78,7 +78,11 @@ jobs:
         # No --fetch-images here: the supplier's CDN serves GitHub's servers one placeholder picture instead of
         # the photos (run #11, 2026-11-23). The photos stay as they are; new stones get theirs by a run on the
         # owner's PC (scrape_slabs.py --fetch-images --images-missing-only).
-        timeout-minutes: 330
+        # A scraper stopped half way (time limit, crash) does not lose the hours already spent: it saves after
+        # every stone, the next steps check and publish what it got, and the last step reports the stop.
+        id: scrape
+        continue-on-error: true
+        timeout-minutes: 310
         run: |
           args=()
           if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
@@ -86,8 +90,21 @@ jobs:
             --failed-log "$RUNNER_TEMP/w/failed.txt" --failed-image-log "$RUNNER_TEMP/w/failed_img.txt" \
             "${args[@]}"
 
+      - name: Keep a copy of the scraped data
+        # Whatever happens below, the result can be taken from the run's page (Artifacts) for 30 days.
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: scraped-data
+          retention-days: 30
+          path: |
+            data/slabs.json
+            ${{ runner.temp }}/w
+
       - name: Safety gate
         run: |
+          rm -f data/slabs.json.tmp
           total=$(grep -c '^https' "$RUNNER_TEMP/w/queue.txt")
           if [ -n "$LIMIT" ]; then
             attempted=$LIMIT; partial=--partial
@@ -105,18 +122,17 @@ jobs:
         run: python scripts/build_stone_index.py
 
       - name: Tests
+        id: tests
         run: |
           # The sources are stored with Windows line endings, and 5 markup tests read them with LF.
-          # So the tests run on a copy with LF endings; the build below uses the original tree.
-          mkdir -p "$RUNNER_TEMP/t"
-          tar --exclude='./.git' --exclude='./site' -cf - . | tar -xf - -C "$RUNNER_TEMP/t"
-          cd "$RUNNER_TEMP/t"
-          find . -type f -not -path './data/*' -not -path './vendor/*' \( -name '*.js' -o -name '*.mjs' -o -name '*.html' -o -name '*.css' -o -name '*.json' \) -print0 | xargs -0 sed -i 's/\r$//'
-          # A failure is also printed as annotations, readable without opening the log.
-          fail() { grep -aE '^(✖|not ok)|AssertionError|expected|actual|FAILED|Error' "$1" | head -n 20 | cut -c1-240 | while IFS= read -r l; do echo "::error::$l"; done; tail -n 15 "$1"; exit 1; }
-          node --test tests/*.test.js > "$RUNNER_TEMP/node-test.log" 2>&1 || { echo "node tests failed"; fail "$RUNNER_TEMP/node-test.log"; }
-          python -m pytest tests -q > "$RUNNER_TEMP/py-test.log" 2>&1 || { echo "pytest failed"; fail "$RUNNER_TEMP/py-test.log"; }
-          tail -n 3 "$RUNNER_TEMP/node-test.log"; tail -n 3 "$RUNNER_TEMP/py-test.log"
+          # So the tests run on copies with LF endings; the build below uses the original tree.
+          # "new" is the tree with the fresh data, "base" the same code with last week's: only a failure
+          # the fresh data brought stops the run (a broken test of the page itself must not cost the stones).
+          mkdir -p "$RUNNER_TEMP/t/new" "$RUNNER_TEMP/t/base"
+          tar --exclude='./.git' --exclude='./site' -cf - . | tar -xf - -C "$RUNNER_TEMP/t/new"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/t/base"
+          find "$RUNNER_TEMP/t" -type f -not -path '*/data/*' -not -path '*/vendor/*' \( -name '*.js' -o -name '*.mjs' -o -name '*.html' -o -name '*.css' -o -name '*.json' \) -print0 | xargs -0 sed -i 's/\r$//'
+          python scripts/ci_weekly.py tests --new "$RUNNER_TEMP/t/new" --base "$RUNNER_TEMP/t/base"
 
       - name: Build the site for the domain
         run: |
@@ -131,7 +147,8 @@ jobs:
           echo "собрано файлов: $(find "$RUNNER_TEMP/b/dist" -type f | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Commit the new data
-        if: env.PUBLISH == 'true'
+        # Also when the build above failed: checked data is saved in the repository in any case.
+        if: ${{ !cancelled() && env.PUBLISH == 'true' && steps.tests.outcome == 'success' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -170,3 +187,20 @@ jobs:
           mine=$(python -c "import json; print(json.load(open('data/stone-index.json',encoding='utf-8'))['updated_at'])")
           echo "updated_at на сайте: $live, у нас: $mine" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$live" = "$mine" ]
+
+      - name: Report what went wrong on the way
+        # Reached only when everything above succeeded: the stones are already checked (and published).
+        # Failing here sends the GitHub letter, so the trouble does not stay unnoticed.
+        if: ${{ success() && (steps.scrape.outcome == 'failure' || steps.tests.outputs.old_failures == 'true') }}
+        env:
+          SCRAPE: ${{ steps.scrape.outcome }}
+        run: |
+          done_text="Всё, что получено, проверено и выложено на сайт."
+          [ "$PUBLISH" = 'true' ] || done_text="Проверочный запуск прошёл (без выкладки)."
+          report() { echo "::error::$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          if [ "$SCRAPE" = failure ]; then
+            report "$done_text Но парсер оборвался на полпути (шаг Scrape stones): остальные камни остались со старыми данными."
+          else
+            report "$done_text Но в коде есть тест, который не проходит и без новых данных (см. Summary): покажите это разработчику."
+          fi
+          exit 1
