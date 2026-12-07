@@ -98,8 +98,11 @@
   // escaping data/, a non-image) is not trusted as a texture.
   const IMAGE_PATH = /^images\/[a-z0-9][a-z0-9._-]*\.(webp|jpe?g|png)$/i;
 
+  // «Фото пока нет» (scripts/make_no_photo.py) is words on a tile, not a texture of the stone.
+  const NO_PHOTO = 'images/no-photo.webp';
+
   function imageUrlFor(stone) {
-    const image = stone && typeof stone.image === 'string' ? stone.image : '';
+    const image = stone && typeof stone.image === 'string' && stone.image !== NO_PHOTO ? stone.image : '';
     return IMAGE_PATH.test(image) && !image.includes('..') ? IMAGE_DIR + image : null;
   }
 

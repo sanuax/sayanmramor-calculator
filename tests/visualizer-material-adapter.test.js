@@ -13,6 +13,12 @@ const DELICATO = { id: 'delicato-brown', name: 'Delicato Brown', category: 'marb
 
 // ---- resolver ---------------------------------------------------------------
 
+test('resolveMaterial never lays the «Фото пока нет» picture on the stone: the colour stands in', () => {
+  const result = resolveMaterial({ ...DELICATO, image: 'images/no-photo.webp' }, 'none');
+  assert.equal(result.imageUrl, null);
+  assert.equal(result.source, 'procedural');
+});
+
 test('resolveMaterial returns a marble-ish appearance for category "marble"', () => {
   const result = resolveMaterial({ category: 'marble', colors: [{ segment: 'beige' }] }, 'none');
   assert.equal(typeof result.fallbackColor, 'string');
