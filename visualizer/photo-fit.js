@@ -91,8 +91,9 @@ const STYLE = `
 .pfit-send[hidden], .pfit-done[hidden] { display: none; }
 .pfit-send-title { margin: 0; font-size: 16px; font-weight: 600; }
 .pfit .pfit-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; font-size: 13px; color: var(--dark-text-muted, #a3a89f); }
-.pfit-input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--dark-border, #343b36); border-radius: 6px; background: var(--dark-bg-2, #262c28); color: var(--dark-text, #e9e7e1); font: 16px/1.2 var(--font, sans-serif); }
-.pfit-input[aria-invalid="true"] { border-color: #e8a07a; }
+.pfit .pfit-input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--dark-border, #343b36); border-radius: 6px; background: var(--dark-bg-2, #262c28); color: var(--dark-text, #e9e7e1); font: 16px/1.2 var(--font, sans-serif); }
+.pfit .pfit-input:focus { background: var(--dark-bg-2, #262c28); color: var(--dark-text, #e9e7e1); border-color: var(--dark-accent, #7fa698); outline: none; box-shadow: none; }
+.pfit .pfit-input[aria-invalid="true"] { border-color: #e8a07a; }
 .pfit .pfit-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
 .pfit-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--dark-accent, #7fa698); }
 .pfit-check input[aria-invalid="true"] { outline: 2px solid #e8a07a; outline-offset: 1px; }
@@ -476,6 +477,7 @@ export function openPhotoFit(opts) {
     sendBtn.addEventListener('click', () => {
       form.hidden = false;
       bar.hidden = true;
+      hint.hidden = true;
       ready().catch(() => {});
       phoneInput.focus();
     });
@@ -484,6 +486,7 @@ export function openPhotoFit(opts) {
       form.hidden = true;
       bar.hidden = false;
       say('');
+      drawHandles();             // the corners' hint comes back
       sendBtn.focus();
       return true;
     };
