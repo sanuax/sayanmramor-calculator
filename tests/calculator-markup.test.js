@@ -651,6 +651,24 @@ test('the renderer draws pieces: setPieces, one matrix per piece, no fixed count
   assert.match(src, /PF\.quadToQuad\(/);
 });
 
+test('the window sets points by the shape: a handle per point, the hints of the shapes, no free parts', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  assert.match(src, /PF\.shapeFor\(/);
+  assert.match(src, /PF\.initialPoints\(/);
+  assert.match(src, /PF\.piecesFor\(/);
+  assert.match(src, /PF\.shapeProblems\(/);
+  assert.match(src, /renderer\.setPieces\(/);
+  assert.match(src, /'data-point'/);
+  assert.match(src, /две у стены, две у края/);
+  assert.match(src, /Поставьте точки на все углы столешницы, которые видно/);
+  assert.match(src, /Поставьте точки на все углы подоконника, которые видно/);
+  assert.match(src, /Размеры не сходятся с фото: проверьте длину крыла/);
+  assert.match(src, /shape\.note/);
+  assert.match(src, /Math\.max\(0\.6,/);           // the view draws back to 0.6: the field around the photo
+  assert.doesNotMatch(src, /addPart|\+ ещё часть|setParts|newPart/);
+  assert.doesNotMatch(src, /Math\.min\(photo\.w/);  // a point may go past the photo's edge
+});
+
 test('the fitting window says where the photo goes, and lets it go on closing', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
   assert.match(src, /Фото обрабатывается на вашем устройстве и никуда не загружается\. Лучше снимать без людей в кадре\./);

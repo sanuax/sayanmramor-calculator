@@ -1,9 +1,10 @@
 // visualizer/photo-fit.js
 //
 // «Примерить на фото» (2026-12-07, the owner): the window. The client picks a
-// photo of their room (or takes one), moves four points onto the corners of the
-// countertop or sill, and the stone chosen in the configurator lies there
-// (photo-fit-render.js). A kettle or a tap the stone now covers is brought back
+// photo of their room (or takes one), moves the points onto the corners of the
+// countertop or sill (as many as its shape has: 4 for a straight one, 6 for Г,
+// 8 for П, the corners of a bay; 2026-12-08), and the stone chosen in the
+// configurator lies there, part by part (photo-fit-render.js). A kettle or a tap the stone now covers is brought back
 // with a brush; «До / После» shows the photo as it was; the picture can be kept
 // («Сохранить картинку») or sent to the masters with a request («Отправить мастерам»,
 // only while the box «Приложить фото к заявке» stays ticked).
@@ -24,7 +25,11 @@ const TEXT = {
   privacy: 'Фото обрабатывается на вашем устройстве и никуда не загружается. Лучше снимать без людей в кадре.',
   pickLead: 'Сфотографируйте кухню, ванную или окно так, чтобы поверхность была видна целиком, или выберите готовое фото.',
   corners: 'Поставьте точки на углы: две у стены, две у края. Квадратик под краем - толщина кромки.',
+  cornersAll: 'Поставьте точки на все углы столешницы, которые видно. Квадратик под краем - толщина кромки.',
+  cornersAllSill: 'Поставьте точки на все углы подоконника, которые видно. Квадратик под краем - толщина кромки.',
+  arcMid: 'Ромб - середина дуги.',
   crossed: 'Углы перепутаны: передвиньте точки',
+  mismatch: 'Размеры не сходятся с фото: проверьте длину крыла',
   typical: 'Рисунок по типичным размерам: размеры изделия ещё не введены',
   close: 'Закрыть',
   closeAsk: 'Закрыть? Фото не сохранится',
@@ -34,7 +39,6 @@ const TEXT = {
   brush: 'Кисть',
   undo: 'Отменить',
   compare: 'До / После',
-  addPart: '+ ещё часть',
   save: 'Сохранить картинку',
   send: 'Отправить мастерам',
   loading: 'Готовлю камень...',
@@ -72,6 +76,7 @@ const STYLE = `
 .pfit-line.bad { stroke: #e8a07a; }
 .pfit-band { fill: none; stroke: #fff; stroke-dasharray: 4 3; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .pfit-dot { fill: rgba(30, 35, 32, 0.35); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pfit-seam { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-dasharray: 2 3; stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .pfit-hit { fill: transparent; cursor: grab; }
 .pfit-loupe { position: fixed; width: 120px; height: 120px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; z-index: 2001; }
 .pfit-hint { min-height: 20px; margin: 0; padding: 6px 14px 0; font-size: 13px; color: var(--dark-text-muted, #a3a89f); }
@@ -132,6 +137,9 @@ const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onlo
 export function openPhotoFit(opts) {
   const input = opts.input;
   const fit = PF.inputFrom(input.model, input.productKey);
+  // the shape by the configurator's sizes: its points, its parts (photo-fit-math.js)
+  const shape = PF.shapeFor(input.productKey, input.model);
+  const midIds = new Set(shape.parts.filter(p => p.curve && p.curve.mid).map(p => p.curve.mid));
   const material = input.material;
   const opener = document.activeElement;
 
@@ -156,14 +164,13 @@ export function openPhotoFit(opts) {
   const size = el('label', { class: 'pfit-size', hidden: true }, [TEXT.brush, sizeInput]);
   const undoBtn = el('button', { type: 'button', class: 'pfit-btn', text: TEXT.undo, hidden: true });
   const compareBtn = el('button', { type: 'button', class: 'pfit-btn', text: TEXT.compare });
-  const addBtn = el('button', { type: 'button', class: 'pfit-btn', text: TEXT.addPart });
   const againInput = el('input', { type: 'file', accept: 'image/*' });
   const againLabel = el('label', { class: 'pfit-file pfit-btn' }, [TEXT.pickAgain, againInput]);
   const saveBtn = el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.save });
   const sendBtn = opts.send ? el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.send }) : null;
   const bar = el('div', { class: 'pfit-bar', hidden: true }, [
     modeBtn('corners', TEXT.modeCorners), modeBtn('restore', TEXT.modeRestore), modeBtn('erase', TEXT.modeErase),
-    size, undoBtn, compareBtn, addBtn, againLabel, el('span', { class: 'pfit-spacer' }), saveBtn,
+    size, undoBtn, compareBtn, againLabel, el('span', { class: 'pfit-spacer' }), saveBtn,
   ].concat(sendBtn ? [sendBtn] : []));
   const root = el('div', { class: 'pfit', role: 'dialog', 'aria-modal': 'true', 'aria-label': TEXT.title }, [head, stage, hint, bar]);
   const loupe = el('canvas', { class: 'pfit-loupe', width: '120', height: '120', hidden: true });
@@ -178,7 +185,8 @@ export function openPhotoFit(opts) {
   let bitmap = null;
   let photo = null;           // { w, h } of the working photo
   let stoneImage = null;
-  let parts = [];             // { quad, bandK, lengthMm, depthMm, thicknessMm }
+  let pts = null;             // the shape's points on the photo: id -> [x, y]
+  let bandK = 1;              // the edge's height against its thickness
   let mask = null;            // canvas: alpha 1 = the photo shows through
   let strokes = [];           // { erase, width, points } -- redrawn on undo
   let mode = 'corners';
@@ -190,39 +198,79 @@ export function openPhotoFit(opts) {
   const closedPromise = new Promise(r => { resolveClosed = r; });
 
   // ---- drawing ---------------------------------------------------------------
-  const bandOf = p => PF.edgeBand(p.quad, { depthMm: p.depthMm, thicknessMm: p.thicknessMm * p.bandK });
+  let pieces = [];
   function draw() {
     frame = 0;
-    if (!renderer || closed) return;
-    renderer.setParts(parts.map(p => ({ quad: p.quad, band: bandOf(p), lengthMm: p.lengthMm, depthMm: p.depthMm, thicknessMm: p.thicknessMm })));
+    if (!renderer || closed || !pts) return;
+    pieces = PF.piecesFor(shape, pts, { bandK });
+    renderer.setPieces(pieces);
     renderer.setShowStone(showStone);
     renderer.render();
     drawHandles();
   }
   const redraw = () => { if (!frame) frame = requestAnimationFrame(draw); };
 
+  // The edge's one handle: under the middle of the longest edge piece on the photo.
+  function bandHandle(k) {
+    let best = null, len = -1;
+    PF.piecesFor(shape, pts, { bandK: k }).forEach(pc => {
+      if (!pc.band) return;
+      const l = Math.hypot(pc.photo[1][0] - pc.photo[0][0], pc.photo[1][1] - pc.photo[0][1]);
+      if (l > len) { len = l; best = pc; }
+    });
+    if (!best) return null;
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return { top: mid(best.photo[0], best.photo[1]), bottom: mid(best.photo[2], best.photo[3]) };
+  }
+  function cornersText() {
+    const many = shape.points.length - midIds.size > 4;
+    const sill = input.productKey === 'podokonnik';
+    let text = many ? (sill ? TEXT.cornersAllSill : TEXT.cornersAll) : TEXT.corners;
+    if (midIds.size) text += ' ' + TEXT.arcMid;
+    if (shape.note) text += ' ' + shape.note;
+    if (fit.typical) text += ' ' + TEXT.typical;
+    return text;
+  }
+
   const scale = () => fitScale * zoom;
   function drawHandles() {
     svg.replaceChildren();
-    if (mode !== 'corners' || !showStone) return;
+    if (mode !== 'corners' || !showStone || !pts) return;
     const r = 9 / scale(), hit = 24 / scale();
-    let bad = false;
-    parts.forEach((p, pi) => {
-      const ok = PF.isConvexQuad(p.quad, photo);
-      bad = bad || !ok;
-      const pts = q => q.map(c => c.join(',')).join(' ');
-      svg.append(svgEl('polygon', { class: 'pfit-line' + (ok ? '' : ' bad'), points: pts(p.quad) }));
-      const band = bandOf(p);
-      svg.append(svgEl('polygon', { class: 'pfit-band', points: pts(band) }));
-      p.quad.forEach((c, ci) => {
-        svg.append(svgEl('circle', { class: 'pfit-dot', cx: c[0], cy: c[1], r }));
-        svg.append(svgEl('circle', { class: 'pfit-hit', cx: c[0], cy: c[1], r: hit, 'data-part': pi, 'data-corner': ci }));
-      });
-      const mx = (band[2][0] + band[3][0]) / 2, my = (band[2][1] + band[3][1]) / 2, s = 7 / scale();
-      svg.append(svgEl('rect', { class: 'pfit-dot', x: mx - s, y: my - s, width: 2 * s, height: 2 * s }));
-      svg.append(svgEl('circle', { class: 'pfit-hit', cx: mx, cy: my, r: hit, 'data-part': pi, 'data-band': '1' }));
+    const problems = PF.shapeProblems(shape, pts);
+    const line = q => q.map(c => c.join(',')).join(' ');
+    pieces.forEach(pc => {
+      svg.append(svgEl('polygon', { class: pc.band ? 'pfit-band' : 'pfit-line', points: line(pc.poly) }));
     });
-    showHint(bad ? TEXT.crossed : (fit.typical ? TEXT.corners + ' ' + TEXT.typical : TEXT.corners), bad);
+    // a part the points do not make: its four corners, in the warning colour
+    problems.crossed.forEach(i => {
+      const corners = shape.parts[i].corners.map(c => (typeof c === 'string' ? pts[c] : null));
+      if (corners.every(Boolean)) svg.append(svgEl('polygon', { class: 'pfit-line bad', points: line(corners) }));
+    });
+    pieces.filter(pc => pc.seam && !pc.band).forEach(pc => {
+      // the seam is the part's side x = 0: from its corner at the wall to its inner corner
+      svg.append(svgEl('line', { class: 'pfit-seam', x1: pc.photo[0][0], y1: pc.photo[0][1], x2: pc.photo[3][0], y2: pc.photo[3][1] }));
+    });
+    shape.points.forEach(p => {
+      const [x, y] = pts[p.id];
+      if (midIds.has(p.id)) {
+        const d = r * 1.3;
+        svg.append(svgEl('polygon', { class: 'pfit-dot', points: `${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}` }));
+      } else svg.append(svgEl('circle', { class: 'pfit-dot', cx: x, cy: y, r }));
+    });
+    shape.points.forEach(p => {
+      const [x, y] = pts[p.id];
+      svg.append(svgEl('circle', { class: 'pfit-hit', cx: x, cy: y, r: hit, 'data-point': p.id }));
+    });
+    const band = bandHandle(bandK);
+    if (band) {
+      const [mx, my] = band.bottom, s = 7 / scale();
+      svg.append(svgEl('rect', { class: 'pfit-dot', x: mx - s, y: my - s, width: 2 * s, height: 2 * s }));
+      svg.append(svgEl('circle', { class: 'pfit-hit', cx: mx, cy: my, r: hit, 'data-band': '1' }));
+    }
+    if (problems.crossed.length) showHint(TEXT.crossed, true);
+    else if (problems.mismatch) showHint(TEXT.mismatch, true);
+    else showHint(cornersText(), false);
   }
   function showHint(text, bad) {
     hint.hidden = !text;
@@ -252,7 +300,8 @@ export function openPhotoFit(opts) {
   }
   function zoomAt(clientX, clientY, k) {
     const box = stage.getBoundingClientRect();
-    const nz = Math.min(6, Math.max(1, zoom * k));
+    // down to 0.6: a field around the photo, for the points of a piece that does not fit in the frame
+    const nz = Math.min(6, Math.max(0.6, zoom * k));
     const sx = clientX - box.left, sy = clientY - box.top;
     tx = sx - (sx - tx) * nz / zoom;
     ty = sy - (sy - ty) * nz / zoom;
@@ -305,7 +354,7 @@ export function openPhotoFit(opts) {
 
   // ---- pointers -----------------------------------------------------------------
   const pointers = new Map();
-  let drag = null;            // { part, corner } | { part, band } | { stroke } | { pan } | { pinch }
+  let drag = null;            // { point } | { band } | { stroke } | { pan } | { pinch }
   // the send block lies over the photo: its fields, boxes and scroll are its own
   const onPanel = e => !!(e.target.closest && e.target.closest('.pfit-send, .pfit-done'));
   stage.addEventListener('pointerdown', e => {
@@ -319,8 +368,8 @@ export function openPhotoFit(opts) {
       return;
     }
     const target = e.target;
-    if (mode === 'corners' && target.dataset && target.dataset.part !== undefined) {
-      drag = target.dataset.band ? { part: +target.dataset.part, band: true } : { part: +target.dataset.part, corner: +target.dataset.corner };
+    if (mode === 'corners' && target.dataset && (target.dataset.point || target.dataset.band)) {
+      drag = target.dataset.band ? { band: true } : { point: target.dataset.point };
       return;
     }
     if (mode === 'restore' || mode === 'erase') {
@@ -348,27 +397,27 @@ export function openPhotoFit(opts) {
       return;
     }
     const at = toPhoto(e.clientX, e.clientY);
-    at[0] = Math.min(photo.w, Math.max(0, at[0]));
-    at[1] = Math.min(photo.h, Math.max(0, at[1]));
-    if (drag.corner !== undefined) {
-      parts[drag.part].quad[drag.corner] = at;
+    if (drag.point) {
+      // past the photo's edge too (a piece that does not fit in the frame), within reason
+      const lim = (v, m) => Math.min(3 * m, Math.max(-2 * m, v));
+      pts[drag.point] = [lim(at[0], photo.w), lim(at[1], photo.h)];
       redraw();
       showLoupe(e.clientX, e.clientY, at);
     } else if (drag.band) {
-      // the band's height: how far below the near side the finger is, against its 1x height
-      const p = parts[drag.part];
-      const base = PF.edgeBand(p.quad, { depthMm: p.depthMm, thicknessMm: p.thicknessMm });
-      const top = [(base[0][0] + base[1][0]) / 2, (base[0][1] + base[1][1]) / 2];
-      const one = [(base[2][0] + base[3][0]) / 2 - top[0], (base[2][1] + base[3][1]) / 2 - top[1]];
-      const len2 = one[0] * one[0] + one[1] * one[1];
-      if (len2 > 1e-6) p.bandK = Math.min(12, Math.max(0, ((at[0] - top[0]) * one[0] + (at[1] - top[1]) * one[1]) / len2));
+      // the edge's height: how far below the front the finger is, against its 1x height
+      const one = bandHandle(1);
+      if (one) {
+        const d = [one.bottom[0] - one.top[0], one.bottom[1] - one.top[1]];
+        const len2 = d[0] * d[0] + d[1] * d[1];
+        if (len2 > 1e-6) bandK = Math.min(12, Math.max(0, ((at[0] - one.top[0]) * d[0] + (at[1] - one.top[1]) * d[1]) / len2));
+      }
       redraw();
     } else if (drag.stroke) {
       drag.stroke.points.push(at);
       paint(drag.stroke, drag.stroke.points.length - 1);
       renderer.setMask(mask);
       redraw();
-    } else if (drag.pan && zoom > 1) {
+    } else if (drag.pan && zoom !== 1) {
       tx += e.clientX - drag.pan[0]; ty += e.clientY - drag.pan[1];
       drag.pan = [e.clientX, e.clientY];
       clampPan(); applyView();
@@ -400,21 +449,6 @@ export function openPhotoFit(opts) {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => compareBtn.addEventListener(t, () => compare(false)));
   compareBtn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') compare(true); });
   compareBtn.addEventListener('keyup', () => compare(false));
-
-  function newPart(i) {
-    const src = fit.parts[i] || fit.parts[0];
-    const q = PF.initialQuad(photo.w, photo.h);
-    // a further part starts a little apart, so its points do not hide the first ones
-    const shift = i * 0.08 * photo.h;
-    return { quad: q.map(([x, y]) => [x, Math.max(0, y - shift)]), bandK: 1, lengthMm: src.lengthMm, depthMm: src.depthMm, thicknessMm: fit.thicknessMm };
-  }
-  addBtn.addEventListener('click', () => {
-    if (parts.length >= PF.MAX_PARTS) return;
-    parts.push(newPart(parts.length));
-    addBtn.disabled = parts.length >= PF.MAX_PARTS;
-    setMode('corners');
-    redraw();
-  });
 
   saveBtn.addEventListener('click', () => {
     saveBtn.disabled = true;
@@ -549,8 +583,8 @@ export function openPhotoFit(opts) {
       strokes = [];
       renderer.setMask(null);
       svg.setAttribute('viewBox', `0 0 ${photo.w} ${photo.h}`);
-      parts = [newPart(0)];
-      addBtn.disabled = false;
+      pts = PF.initialPoints(shape, photo.w, photo.h);
+      bandK = 1;
       zoom = 1; tx = ty = 0;
       pick.hidden = true;
       view.hidden = false;
@@ -577,7 +611,8 @@ export function openPhotoFit(opts) {
     if (mask) mask.width = mask.height = 0;
     mask = null;
     strokes = [];
-    parts = [];
+    pts = null;
+    pieces = [];
     photo = null;
     stoneImage = null;
   }
