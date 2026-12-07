@@ -613,3 +613,40 @@ test('stone card: a tap on the photo chooses the stone; the photo opens large on
   assert.match(html, /\.stone-card-open \{[^}]*top: 4px; left: 4px;[^}]*width: 40px; height: 40px;/);
   assert.match(html, /\.stone-card-image \.stone-card-open \{ top: 0; left: 0; width: 36px; height: 36px; \}/);
 });
+
+// «Примерить на фото» (2026-12-07, the owner): a button by the AR one; the window's code
+// (visualizer/photo-fit*.js) comes down only on the tap, and the photo is never put in a store.
+test('«Примерить на фото» sits by the AR button, hidden by default, and its code is not loaded before a tap', () => {
+  assert.match(html, /<button[^>]*id="viewerPhoto"[^>]*hidden/);
+  assert.ok(html.indexOf('id="viewerPhoto"') > html.indexOf('id="viewerAr"'));
+  assert.doesNotMatch(html, /<script[^>]*photo-fit/);
+  const scene = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'three-scene.js'), 'utf8');
+  assert.doesNotMatch(scene, /^import .*photo-fit/m);
+  assert.match(html, /import\(['"]\.\/visualizer\/photo-fit\.js['"]\)/);
+});
+
+test('the page shows the button by the same rule as the fitting (products, a stone with a photo)', () => {
+  const PhotoFitMath = require('../visualizer/photo-fit-math.js');
+  const list = html.match(/const PHOTO_FIT_PRODUCTS = (\[[^\]]*\]);/);
+  assert.ok(list, 'PHOTO_FIT_PRODUCTS in the page');
+  assert.deepEqual(JSON.parse(list[1].replace(/'/g, '"')), PhotoFitMath.PRODUCTS);
+  assert.match(html, /images\/no-photo\.webp/);
+});
+
+test('the photo is never put in a store, an address or the passport', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', 'visualizer', f), 'utf8');
+  const src = read('photo-fit.js') + read('photo-fit-render.js');
+  assert.doesNotMatch(src, /localStorage|sessionStorage|indexedDB|OfferHandoff\.blobs|history\.(push|replace)State|location\.(hash|search)\s*=/);
+});
+
+test('the fitting window says where the photo goes, and lets it go on closing', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  assert.match(src, /Фото обрабатывается на вашем устройстве и никуда не загружается\. Лучше снимать без людей в кадре\./);
+  assert.match(src, /Закрыть\? Фото не сохранится/);
+  assert.match(src, /Углы перепутаны: передвиньте точки/);
+  assert.match(src, /Рисунок по типичным размерам/);
+  assert.match(src, /\.close\(\)/);          // the ImageBitmap
+  assert.match(src, /revokeObjectURL/);
+  assert.match(src, /dispose\(\)/);
+  assert.doesNotMatch(src, /—/);
+});
