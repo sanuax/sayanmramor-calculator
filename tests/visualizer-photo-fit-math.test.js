@@ -1,0 +1,80 @@
+// tests/visualizer-photo-fit-math.test.js
+//
+// «Примерить на фото» (visualizer/photo-fit-math.js): the perspective of the four
+// corners the client sets on the photo of their room, the edge band under the near
+// side, the rules of the button (which products, which stones) and the typical sizes
+// for a piece without sizes yet.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const M = require('../visualizer/photo-fit-math.js');
+
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) < eps;
+
+test('homography maps the unit square onto the quad, and its inverse maps it back', () => {
+  const q = [[100, 300], [700, 310], [900, 600], [20, 580]];
+  const m = M.homography(q);
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach((p, i) => {
+    const [x, y] = M.apply(m, p);
+    assert.ok(near(x, q[i][0]) && near(y, q[i][1]), `corner ${i}: ${x},${y}`);
+  });
+  const back = M.apply(M.invert3(m), q[2]);
+  assert.ok(near(back[0], 1, 1e-9) && near(back[1], 1, 1e-9));
+  // the middle of the far side is not the middle in pixels on a foreshortened quad
+  const mid = M.apply(m, [0.5, 0.5]);
+  assert.ok(mid[0] > 0 && mid[1] > 300 && mid[1] < 600);
+});
+
+test('invert3 refuses a singular matrix', () => {
+  assert.equal(M.invert3([1, 2, 3, 2, 4, 6, 0, 0, 0]), null);
+});
+
+test('a crossed, flat or tiny quad is refused; the starting one is fine', () => {
+  assert.equal(M.isConvexQuad([[0, 0], [10, 0], [0, 10], [10, 10]]), false);       // бантик
+  assert.equal(M.isConvexQuad([[0, 0], [5, 0], [10, 0], [5, 0.0001]]), false);    // в линию
+  assert.equal(M.isConvexQuad([[0, 0], [5, 0], [5, 5], [0, 5]], { w: 1000, h: 1000 }), false); // < 1% кадра
+  assert.equal(M.isConvexQuad(M.initialQuad(1000, 800), { w: 1000, h: 800 }), true);
+  // the other turn (counter-clockwise) is the same quad
+  assert.equal(M.isConvexQuad([[0, 0], [0, 100], [100, 100], [100, 0]]), true);
+});
+
+test('the starting quad: a trapezoid in the lower middle of the photo', () => {
+  const [fl, fr, nr, nl] = M.initialQuad(1000, 800);
+  assert.deepEqual(fl, [250, 440]); assert.deepEqual(fr, [750, 440]);
+  assert.deepEqual(nr, [850, 640]); assert.deepEqual(nl, [150, 640]);
+});
+
+test('the edge band hangs under the near side, as thick as the stone in perspective', () => {
+  const q = [[0, 0], [100, 0], [100, 60], [0, 60]];
+  const band = M.edgeBand(q, { depthMm: 600, thicknessMm: 20 });
+  assert.deepEqual(band[0], [0, 60]); assert.deepEqual(band[1], [100, 60]);
+  assert.ok(near(band[2][0], 100) && near(band[2][1], 62));
+  assert.ok(near(band[3][0], 0) && near(band[3][1], 62));
+  // a slanted side: the band goes on along it
+  const s = M.edgeBand([[20, 0], [80, 0], [100, 60], [0, 60]], { depthMm: 600, thicknessMm: 60 });
+  assert.ok(s[3][0] < 0 && s[2][0] > 100);
+});
+
+test('fitSize keeps the photo at most 2048 px on its long side', () => {
+  assert.deepEqual(M.fitSize(4032, 3024), { w: 2048, h: 1536 });
+  assert.deepEqual(M.fitSize(3024, 4032), { w: 1536, h: 2048 });
+  assert.deepEqual(M.fitSize(800, 600), { w: 800, h: 600 });
+});
+
+test('the button only for countertops and sills with a stone photo', () => {
+  assert.deepEqual(M.PRODUCTS, ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik']);
+  assert.equal(M.canFitPhoto('stoleshnitsa_kuhnya', { image: 'images/aberdeen.webp' }), true);
+  assert.equal(M.canFitPhoto('podokonnik', { image: 'images/aberdeen.webp' }), true);
+  assert.equal(M.canFitPhoto('stoleshnitsa_kuhnya', { image: 'images/no-photo.webp' }), false);
+  assert.equal(M.canFitPhoto('stoleshnitsa_kuhnya', {}), false);
+  assert.equal(M.canFitPhoto('stoleshnitsa_kuhnya', null), false);
+  assert.equal(M.canFitPhoto('lestnitsa', { image: 'images/aberdeen.webp' }), false);
+});
+
+test('typical sizes and the request direction by the product', () => {
+  assert.deepEqual(M.TYPICAL.stoleshnitsa_kuhnya, { lengthMm: 3000, depthMm: 600, thicknessMm: 20 });
+  assert.deepEqual(M.TYPICAL.stoleshnitsa_vannaya, { lengthMm: 1200, depthMm: 550, thicknessMm: 20 });
+  assert.deepEqual(M.TYPICAL.podokonnik, { lengthMm: 1500, depthMm: 300, thicknessMm: 20 });
+  assert.equal(M.directionFor('stoleshnitsa_kuhnya'), 'kuhnya');
+  assert.equal(M.directionFor('stoleshnitsa_vannaya'), 'vannaya');
+  assert.equal(M.directionFor('podokonnik'), 'podokonniki');
+});

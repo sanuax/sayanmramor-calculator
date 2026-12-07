@@ -1,0 +1,131 @@
+// visualizer/photo-fit-math.js
+//
+// «Примерить на фото» (2026-12-07, the owner): the client sets four corners of
+// the countertop (or sill) on a photo of their own room and the stone chosen in
+// the configurator lies on it in perspective. This file is the pure part: the
+// perspective (a homography from the piece's unit square onto the four points),
+// the check that the points make a real quad, the edge band under the near
+// side, the photo's working size, which products and stones get the button,
+// the typical sizes for a piece without sizes and the request's direction.
+// No DOM, no WebGL; the drawing is photo-fit-render.js, the window photo-fit.js.
+//
+// Corners always go: far left, far right, near right, near left -- the unit
+// square's (0,0) (1,0) (1,1) (0,1): u along the length, v from the far (back,
+// wall) edge to the near (front) one.
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.PhotoFitMath = factory();
+  }
+})(typeof window !== 'undefined' ? window : globalThis, function () {
+
+  // The matrix [a b c / d e f / g h 1] (row by row) with
+  // x = (a·u + b·v + c) / (g·u + h·v + 1), y = (d·u + e·v + f) / (g·u + h·v + 1)
+  // taking the unit square onto the quad (Heckbert's square-to-quad).
+  function homography(quad) {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = quad;
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+    const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+    const det = dx1 * dy2 - dx2 * dy1;
+    const g = det ? (dx3 * dy2 - dx2 * dy3) / det : 0;
+    const h = det ? (dx1 * dy3 - dx3 * dy1) / det : 0;
+    return [
+      x1 - x0 + g * x1, x3 - x0 + h * x3, x0,
+      y1 - y0 + g * y1, y3 - y0 + h * y3, y0,
+      g, h, 1,
+    ];
+  }
+
+  function invert3(m) {
+    const [a, b, c, d, e, f, g, h, i] = m;
+    const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+    const det = a * A + b * B + c * C;
+    if (!det || !Number.isFinite(det) || Math.abs(det) < 1e-12) return null;
+    const k = 1 / det;
+    return [
+      A * k, -(b * i - c * h) * k, (b * f - c * e) * k,
+      B * k, (a * i - c * g) * k, -(a * f - c * d) * k,
+      C * k, -(a * h - b * g) * k, (a * e - b * d) * k,
+    ];
+  }
+
+  function apply(m, p) {
+    const [u, v] = p;
+    const w = m[6] * u + m[7] * v + m[8];
+    return [(m[0] * u + m[1] * v + m[2]) / w, (m[3] * u + m[4] * v + m[5]) / w];
+  }
+
+  function area(quad) {
+    let s = 0;
+    for (let i = 0; i < 4; i++) {
+      const [x1, y1] = quad[i], [x2, y2] = quad[(i + 1) % 4];
+      s += x1 * y2 - x2 * y1;
+    }
+    return Math.abs(s) / 2;
+  }
+
+  // Every turn the same way (either way round), no three points in a line, and
+  // not smaller than 1% of the frame (or 1 px² when no frame is given).
+  const MIN_SHARE = 0.01;
+  function isConvexQuad(quad, frame) {
+    if (!Array.isArray(quad) || quad.length !== 4) return false;
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const [ax, ay] = quad[i], [bx, by] = quad[(i + 1) % 4], [cx, cy] = quad[(i + 2) % 4];
+      const cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+      const s = Math.sign(cross);
+      if (!s) return false;
+      if (sign && s !== sign) return false;
+      sign = s;
+    }
+    const min = frame && frame.w && frame.h ? frame.w * frame.h * MIN_SHARE : 1;
+    return area(quad) >= min;
+  }
+
+  // Where the points stand before the client moves them: the far edge at 55%
+  // of the height and half the width, the near one at 80% and 70% of the width.
+  function initialQuad(w, h) {
+    const at = (x, y) => [Math.round(x * w), Math.round(y * h)];
+    return [at(0.25, 0.55), at(0.75, 0.55), at(0.85, 0.8), at(0.15, 0.8)];
+  }
+
+  // The stone's front edge: a band under the near side, each of its sides going
+  // on along the quad's side, as long as that side's visible length times
+  // thickness / depth (the depth seen at the near end; close enough for 20-60 mm).
+  function edgeBand(quad, sizes) {
+    const ratio = sizes && sizes.depthMm > 0 ? (sizes.thicknessMm || 0) / sizes.depthMm : 0;
+    const down = (from, to) => {
+      const dx = to[0] - from[0], dy = to[1] - from[1];
+      return [to[0] + dx * ratio, to[1] + dy * ratio];
+    };
+    const [fl, fr, nr, nl] = quad;
+    return [nl.slice(), nr.slice(), down(fr, nr), down(fl, nl)];
+  }
+
+  const MAX_SIDE = 2048;
+  function fitSize(w, h, max = MAX_SIDE) {
+    const k = Math.min(1, max / Math.max(w, h));
+    return { w: Math.round(w * k), h: Math.round(h * k) };
+  }
+
+  const PRODUCTS = ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik'];
+  const NO_PHOTO = 'images/no-photo.webp';
+  function canFitPhoto(productKey, stone) {
+    if (!PRODUCTS.includes(productKey)) return false;
+    const image = stone && typeof stone.image === 'string' ? stone.image : '';
+    return !!image && image !== NO_PHOTO;
+  }
+
+  const TYPICAL = {
+    stoleshnitsa_kuhnya: { lengthMm: 3000, depthMm: 600, thicknessMm: 20 },
+    stoleshnitsa_vannaya: { lengthMm: 1200, depthMm: 550, thicknessMm: 20 },
+    podokonnik: { lengthMm: 1500, depthMm: 300, thicknessMm: 20 },
+  };
+
+  // The site's request directions (js/offer-form.js DIRECTIONS keys).
+  const DIRECTION = { stoleshnitsa_kuhnya: 'kuhnya', stoleshnitsa_vannaya: 'vannaya', podokonnik: 'podokonniki' };
+  const directionFor = productKey => DIRECTION[productKey] || '';
+
+  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, directionFor };
+});
