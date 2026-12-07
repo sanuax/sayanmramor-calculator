@@ -14,6 +14,7 @@ price_from: the stone's lowest price per m2 among its slabs, whole roubles
 («Цена от … до …») and the configurator's card shows as «от … ₽/м²».
 countries / colors: as in slabs.json, each item with its Russian label only --
 the galleries' «Страна» and «Цвет» filters (an empty list when the stone has none).
+image: as in slabs.json; a stone without a photo has our «images/no-photo.webp».
 tone: the stone's place in the galleries' colour gradient (0, 1, 2, ...; the sort
 «Цвет»), worked out from its photo each time this script runs, so a stone the
 parser has just added takes its place by itself. It is an order only, never shown
@@ -54,6 +55,7 @@ FIELDS = ('id', 'name', 'category_label_ru', 'image', 'price_from', 'countries',
 TONE_SIZE = (48, 28)          # a photo is judged at this size: fast, and the veins do not decide
 LIKENESS_SIZE = (16, 10)      # ... and compared with the others at this one
 PLACEHOLDER_REPEATS = 3       # this many stones with one and the same picture: not a photo of them
+NO_PHOTO_IMAGE = 'images/no-photo.webp'   # our own «Фото пока нет» picture (scrape_slabs.py gives it)
 CHROMA_NEUTRAL = 9.0          # Lab chroma below this: white, grey or black, not a colour
 LIGHT_WHITE = 78.0            # a neutral at least this light is white
 LIGHT_BLACK = 30.0            # a neutral darker than this is black
@@ -210,7 +212,7 @@ def add_tones(index, base_dir):
     photo, or when its picture is the one several stones share. Returns how many stayed so."""
     photos = {}
     for stone in index['stones']:
-        path = Path(base_dir) / stone['image'] if stone['image'] else None
+        path = Path(base_dir) / stone['image'] if stone['image'] and stone['image'] != NO_PHOTO_IMAGE else None
         if path is None or not path.is_file():
             continue
         try:

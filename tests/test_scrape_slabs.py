@@ -597,11 +597,17 @@ class MergeStoneIntoDataTests(unittest.TestCase):
         self.assertEqual(new_data['stones'][0]['id'], 'new-stone')
         self.assertEqual(new_data['stones'][0]['slabs'], [])
 
-    def test_new_stone_defaults_image_to_none(self):
-        data = {'updated_at': None, 'stones': []}
-        stone = {'id': 'delicato-brown', 'name': 'Delicato Brown', 'slabs': [{'article': 'A1'}]}
-        new_data, _ = scrape_slabs.merge_stone_into_data(data, stone)
-        self.assertIsNone(new_data['stones'][0]['image'])
+    def test_a_new_stone_without_a_photo_gets_our_no_photo_picture(self):
+        for slabs in ([{'article': 'A1'}], []):
+            stone = {'id': 'delicato-brown', 'name': 'Delicato Brown', 'slabs': slabs}
+            new_data, _ = scrape_slabs.merge_stone_into_data({'updated_at': None, 'stones': []}, stone)
+            self.assertEqual(new_data['stones'][0]['image'], 'images/no-photo.webp')
+
+    def test_a_known_stone_left_without_a_picture_gets_it_too(self):
+        for slabs in ([{'article': 'NEW'}], []):
+            data = {'updated_at': None, 'stones': [{'id': 'a', 'name': 'A', 'image': None, 'slabs': [{'article': 'OLD'}]}]}
+            new_data, _ = scrape_slabs.merge_stone_into_data(data, {'id': 'a', 'name': 'A', 'slabs': slabs})
+            self.assertEqual(new_data['stones'][0]['image'], 'images/no-photo.webp')
 
     def test_carries_forward_image_when_new_stone_omits_it(self):
         data = {
@@ -700,6 +706,18 @@ class ImageGuardTests(unittest.TestCase):
         guard('a', body)
         with self.assertRaises(RuntimeError):
             guard('b', body)
+
+    def test_refuses_the_suppliers_own_no_photo_pictures_from_the_first_stone_on(self):
+        import io
+        from PIL import Image
+        for name in ('venezia-soon.jpg', 'venezia-logo.png'):
+            original = (scrape_slabs.SUPPLIER_PLACEHOLDERS_DIR / name).read_bytes()
+            resized = io.BytesIO()   # as a CDN may serve it: smaller, recompressed
+            with Image.open(io.BytesIO(original)) as im:
+                im.convert('RGB').resize((500, 500)).save(resized, 'WEBP', quality=60)
+            for body in (original, resized.getvalue()):
+                with self.assertRaisesRegex(RuntimeError, 'supplier'):
+                    scrape_slabs.ImageGuard()('a', body)
 
     def test_a_refused_picture_keeps_the_old_photo(self):
         with tempfile.TemporaryDirectory() as tmp:

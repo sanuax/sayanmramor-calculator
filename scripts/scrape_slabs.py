@@ -181,13 +181,29 @@ def has_photo(images_dir, stone_id):
     return images_dir.is_dir() and any(images_dir.glob(f'{stone_id}.*'))
 
 
+def is_supplier_placeholder(body):
+    """Is this picture a supplier's own «no photo yet» one (their logo on it)? Compared small, so a
+    resized or recompressed copy is still known: that differs by under 0.5, the closest real stone by over 4."""
+    import io
+    from PIL import Image
+
+    def look(source):
+        with Image.open(source) as im:
+            return im.convert('RGB').resize((16, 16), Image.BOX).tobytes()
+
+    seen = look(io.BytesIO(body))
+    return any(sum(abs(a - b) for a, b in zip(seen, look(path))) / len(seen) < PLACEHOLDER_MAX_DIFFERENCE
+               for path in SUPPLIER_PLACEHOLDERS_DIR.iterdir())
+
+
 class ImageGuard:
     """Refuses a downloaded picture that cannot be a stone's photo, so the old photo stays.
 
     When the supplier's CDN blocks us it answers HTTP 200 with one and the same picture (or a page)
     for every stone: 2026-11-23 the weekly run overwrote ~960 photos that way and the colour gradient
-    lost every stone. So: a body that is not an image is refused, and so is a body identical to one
-    already accepted for ANOTHER stone in this run (at most one stone can carry a placeholder)."""
+    lost every stone. So: a body that is not an image is refused, so is a supplier's known «no photo»
+    picture, and so is a body identical to one already accepted for ANOTHER stone in this run (at most
+    one stone can carry an unknown placeholder)."""
 
     def __init__(self):
         self._owner = {}
@@ -206,6 +222,8 @@ class ImageGuard:
                     im.verify()
             except Exception as e:
                 raise RuntimeError(f'image download failed: not a readable picture ({e!r})')
+            if is_supplier_placeholder(body):
+                raise RuntimeError("image download failed: the supplier's own «no photo» picture")
         digest = hashlib.sha256(body).hexdigest()
         owner = self._owner.setdefault(digest, stone_id)
         if owner != stone_id:
@@ -408,6 +426,7 @@ def merge_stone_into_data(data, stone):
             # field even though slabs are being preserved untouched.
             if stone.get('image') and stone['image'] != existing.get('image'):
                 updated_existing['image'] = stone['image']
+            updated_existing['image'] = updated_existing.get('image') or NO_PHOTO_IMAGE
             if not updated_existing['available']:
                 # Once a stone is confirmed sold out (not just a one-off
                 # scrape blip), its characteristics -- unlike its slabs --
@@ -423,8 +442,7 @@ def merge_stone_into_data(data, stone):
             new_data['stones'] = [updated_existing if s.get('id') == stone.get('id') else s
                                    for s in stones]
             return new_data, True
-        if 'image' not in stone:
-            stone['image'] = existing.get('image')
+        stone['image'] = stone.get('image') or existing.get('image') or NO_PHOTO_IMAGE
         stone['consecutive_empty_scrapes'] = 0
         stone['available'] = True
         new_stones = [stone if s.get('id') == stone['id'] else s for s in stones]
@@ -432,7 +450,7 @@ def merge_stone_into_data(data, stone):
         # A stone we've never seen before: keep it even with slabs: [] so
         # the calculator can show it as "out of stock" instead of it simply
         # not existing anywhere in the catalog.
-        stone.setdefault('image', None)
+        stone['image'] = stone.get('image') or NO_PHOTO_IMAGE
         stone['consecutive_empty_scrapes'] = 1 if is_empty else 0
         stone['available'] = stone['consecutive_empty_scrapes'] < AVAILABLE_EMPTY_SCRAPE_THRESHOLD
         new_stones = stones + [stone]
@@ -532,6 +550,11 @@ DEFAULT_URLS_PATH = PROJECT_ROOT / 'scripts' / 'stone_urls.txt'
 DEFAULT_OUTPUT_PATH = PROJECT_ROOT / 'data' / 'slabs.json'
 DEFAULT_FAILED_LOG_PATH = PROJECT_ROOT / 'scripts' / 'failed_urls.txt'
 DEFAULT_FAILED_IMAGE_LOG_PATH = PROJECT_ROOT / 'scripts' / 'failed_image_urls.txt'
+# The picture of a stone we have no photo of (scripts/make_no_photo.py draws it).
+NO_PHOTO_IMAGE = 'images/no-photo.webp'
+# Every picture in this folder is refused as a stone's photo; a new supplier's «no photo» one goes here.
+SUPPLIER_PLACEHOLDERS_DIR = PROJECT_ROOT / 'scripts' / 'supplier-placeholders'
+PLACEHOLDER_MAX_DIFFERENCE = 2.0
 
 
 def load_existing_data(path):

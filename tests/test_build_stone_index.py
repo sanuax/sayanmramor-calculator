@@ -178,6 +178,13 @@ class ToneTests(unittest.TestCase):
             self.assertEqual(bsi.add_tones(index, self.dir), 3)
         self.assertEqual([s['tone'] for s in index['stones']], [0, None, None, None])
 
+    def test_our_no_photo_picture_never_takes_a_place_even_for_one_stone(self):
+        self.photo('white', (240, 240, 238))
+        self.photo('no-photo', (232, 229, 222))
+        index = self.index('white', 'no-photo')
+        self.assertEqual(bsi.add_tones(index, self.dir), 1)
+        self.assertEqual([s['tone'] for s in index['stones']], [0, None])
+
     def test_a_picture_several_stones_share_is_a_placeholder(self):
         for name in ('a', 'b', 'c'):
             self.photo(name, (230, 230, 240))
