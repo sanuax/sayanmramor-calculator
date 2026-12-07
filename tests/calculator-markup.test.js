@@ -650,3 +650,33 @@ test('the fitting window says where the photo goes, and lets it go on closing', 
   assert.match(src, /dispose\(\)/);
   assert.doesNotMatch(src, /—/);
 });
+
+// «Отправить мастерам» (2026-12-07): the request leaves the fitting window straight for the handler
+// (sayanmramor.ru/lead.php) with the piece and its passport; the site's request code comes down only then.
+test('the send block: the box «Приложить фото к заявке» on, the consent off and required, the texts as agreed', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  assert.match(src, /Приложить фото к заявке/);
+  assert.match(src, /Его увидят только наши мастера, чтобы точнее посчитать изделие\. Фото не публикуется и не передаётся третьим лицам\./);
+  assert.match(src, /soglasie\.html/);
+  assert.match(src, /Заявка отправлена\. Фото удалено с этой страницы\./);
+  assert.match(src, /name: 'website'/, 'the trap for bots');
+  assert.match(src, /attach = el\('input', \{ type: 'checkbox', checked: true/);
+  assert.match(src, /consent = el\('input', \{ type: 'checkbox', checked: false/);
+  // the policy and the consent open beside, so the photo in the window stays
+  (src.match(/<a|el\('a', \{[^}]*\}/g) || []).filter(a => /soglasie|privacy/.test(a)).forEach(a => assert.match(a, /target: '_blank'/, a));
+});
+
+test('the page sends from the fitting by the site\'s own code, loaded on demand, and keeps nothing', () => {
+  assert.equal((html.match(/data-offer-form/g) || []).length, 0, 'OfferForm.mountAll finds nothing to mount here');
+  assert.doesNotMatch(html, /<script[^>]*sayanmramor-site\/js\/(offer-form|phone-field|jpeg-clean)\.js/);
+  const start = html.indexOf('function photoFitSend(');
+  assert.ok(start > 0, 'photoFitSend in the page');
+  const body = html.slice(start, html.indexOf('\n  }\n', start));
+  ['phone-field.js', 'jpeg-clean.js', 'offer-form.js'].forEach(f => assert.ok(body.includes(f), f));
+  assert.match(body, /PASSPORT_WAIT_MS/);
+  assert.match(body, /leadFields\(/);
+  assert.match(body, /sendLead\(/);
+  assert.match(body, /sendFiles\(/);
+  assert.doesNotMatch(body, /OfferHandoff\.blobs|localStorage|sessionStorage|indexedDB/);
+  assert.match(html, /openPhotoFit\(\{ input: window\.ThreeScene\.photoFitInput\(\), send: photoFitSend\(\) \}\)/);
+});

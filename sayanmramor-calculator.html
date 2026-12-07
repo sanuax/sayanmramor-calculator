@@ -2386,7 +2386,7 @@
 <script src="passport-model.js?v=44779720"></script>
 <script src="passport-pdf.js?v=880d1d48"></script>
 <!-- IMPORTMAP -->
-<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=2c735d49","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=87964ed4","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=0ee0d509"}}</script>
+<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=2c735d49","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=f43e0dee","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=0ee0d509"}}</script>
 <!-- /IMPORTMAP -->
 <script type="module" src="visualizer/three-scene.js?v=0ee0d509"></script>
 <script>
@@ -3353,7 +3353,7 @@
       if (btn.disabled) return;
       btn.disabled = true;
       import('./visualizer/photo-fit.js')
-        .then(m => { btn.disabled = false; return m.openPhotoFit({ input: window.ThreeScene.photoFitInput() }); })
+        .then(m => { btn.disabled = false; return m.openPhotoFit({ input: window.ThreeScene.photoFitInput(), send: photoFitSend() }); })
         .catch(err => { console.error('[photo-fit]', err); })
         .finally(() => { btn.disabled = false; });
     });
@@ -5676,6 +5676,46 @@
   }
   // The passport's libraries and fonts may come down a slow line: the way waits this long at most.
   const PASSPORT_WAIT_MS = 10000;
+  // The piece as the site's request shows it: a card, and the link that reopens it here.
+  function calcPiece(data, query) {
+    const view = ResultModel.buildResultView(data.configuration);
+    const stone = selectedStoneId ? STONES_BY_ID[selectedStoneId] : null;
+    return {
+      kind: 'calc', query, product: data.configuration.product.label || '', stone: stone ? stone.name : '',
+      stoneImage: stone && stone.image ? '/sayanmramor-calculator/data/' + stone.image : '',
+      sizes: (view.specs.find(spec => spec.key === 'dimensions') || view.specs[0] || {}).value || '',
+      // The site's offer shows the price without the footnote: no dangling asterisk there.
+      price: resultTotalEl.textContent.replace(/\*$/, ''), priced: data.pricing.status === 'ok',
+    };
+  }
+  // «Отправить мастерам» from the fitting window (2026-12-07): the request goes straight to the site's
+  // handler (sayanmramor.ru/lead.php) by the site's own code (js/offer-form.js and the two files it needs),
+  // which comes down only on the first open of the block. With it: the piece and its link, its passport
+  // (made as «Скачать паспорт» makes it, if within PASSPORT_WAIT_MS) and, if the client left the box
+  // ticked, the two pictures from the window. Nothing of it is put in a store on the way.
+  function photoFitSend() {
+    let form = null;
+    const load = () => form || (form = ['phone-field.js', 'jpeg-clean.js', 'offer-form.js']
+      .reduce((p, f) => p.then(() => loadPassportScript('/sayanmramor-site/js/' + f)), Promise.resolve())
+      .then(() => window.OfferForm)
+      .catch(err => { form = null; throw err; }));
+    return {
+      ready: () => load().then(F => ({ contactProblem: F.contactProblem, failed: F.SEND_FAILED })),
+      submit: request => load().then(F => {
+        const data = currentResultData();
+        const query = currentPassportQuery();
+        const tooLong = new Promise((resolve, reject) => setTimeout(() => reject(new Error('the passport took too long')), PASSPORT_WAIT_MS));
+        const passport = data ? Promise.race([buildPassportFile(), tooLong]).then(made => made.file, err => { console.error('[passport]', err); return null; }) : Promise.resolve(null);
+        return passport.then(file => {
+          const fields = F.leadFields(
+            { direction: window.PhotoFitMath.directionFor(selectedProductKey), name: request.name, phone: request.phone, email: request.email, piece: data ? calcPiece(data, query) : null },
+            { origin: location.origin, page: location.href });
+          fields.website = request.website || '';
+          return F.sendLead(window, fields, window.PhotoFitMath.sendFiles({ withPhoto: request.withPhoto, photo: request.photo, room: request.room, passport: file }));
+        });
+      }),
+    };
+  }
   function sendToRequest() {
     const data = currentResultData();
     if (!data || resultCtaBtn.disabled) return;
@@ -5685,15 +5725,7 @@
       return;
     }
     const query = currentPassportQuery();
-    const view = ResultModel.buildResultView(data.configuration);
-    const stone = selectedStoneId ? STONES_BY_ID[selectedStoneId] : null;
-    OfferHandoff.putCalcPiece(webStore('localStorage'), {
-      kind: 'calc', query, product: data.configuration.product.label || '', stone: stone ? stone.name : '',
-      stoneImage: stone && stone.image ? '/sayanmramor-calculator/data/' + stone.image : '',
-      sizes: (view.specs.find(spec => spec.key === 'dimensions') || view.specs[0] || {}).value || '',
-      // The site's offer shows the price without the footnote: no dangling asterisk there.
-      price: resultTotalEl.textContent.replace(/\*$/, ''), priced: data.pricing.status === 'ok',
-    });
+    OfferHandoff.putCalcPiece(webStore('localStorage'), calcPiece(data, query));
     resultCtaBtn.disabled = true;
     resultCtaBtn.textContent = 'Готовим паспорт...';
     const tooLong = new Promise((resolve, reject) => setTimeout(() => reject(new Error('the passport took too long')), PASSPORT_WAIT_MS));

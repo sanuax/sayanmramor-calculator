@@ -5,11 +5,12 @@
 // countertop or sill, and the stone chosen in the configurator lies there
 // (photo-fit-render.js). A kettle or a tap the stone now covers is brought back
 // with a brush; «До / После» shows the photo as it was; the picture can be kept
-// («Сохранить картинку»).
+// («Сохранить картинку») or sent to the masters with a request («Отправить мастерам»,
+// only while the box «Приложить фото к заявке» stays ticked).
 //
 // The photo lives only in this open window: in an ImageBitmap, the renderer's
 // textures and canvases, the mask. Nothing goes to a store, an address, the
-// passport; closing the window (or the tab) lets it all go. Loaded with
+// passport; closing the window (or the tab), or a request that went, lets it all go. Loaded with
 // import() only on the tap of «Примерить на фото» (like ar-view.js).
 import './photo-fit-math.js';
 import { createPhotoFitRenderer } from './photo-fit-render.js';
@@ -38,6 +39,18 @@ const TEXT = {
   send: 'Отправить мастерам',
   loading: 'Готовлю камень...',
   failed: 'Не получилось открыть фото. Попробуйте другое.',
+  sendLead: 'Оставьте телефон или почту: мастер посчитает изделие и свяжется с вами.',
+  phone: 'Телефон',
+  email: 'Почта',
+  name: 'Имя (по желанию)',
+  attach: 'Приложить фото к заявке',
+  attachNote: 'Его увидят только наши мастера, чтобы точнее посчитать изделие. Фото не публикуется и не передаётся третьим лицам.',
+  sendGo: 'Отправить',
+  sending: 'Отправляем...',
+  back: 'Назад',
+  done: 'Заявка отправлена. Фото удалено с этой страницы.',
+  doneLead: 'Мастер свяжется с вами, уточнит детали и подготовит расчёт.',
+  sendFailed: 'Не получилось отправить заявку. Попробуйте ещё раз или позвоните нам: +7 (495) 215-51-45.',
 };
 const FILE_NAME = 'sayanmramor-primerka.jpg';
 
@@ -74,6 +87,23 @@ const STYLE = `
 .pfit-file { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid var(--dark-accent, #7fa698); border-radius: 6px; }
 .pfit-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pfit-spacer { flex: 1; }
+.pfit-send { position: absolute; top: 0; right: 0; bottom: 0; width: min(400px, 100%); box-sizing: border-box; overflow: auto; display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 18px; background: var(--dark-bg, #1e2320); border-left: 1px solid var(--dark-border, #343b36); }
+.pfit-send[hidden], .pfit-done[hidden] { display: none; }
+.pfit-send-title { margin: 0; font-size: 16px; font-weight: 600; }
+.pfit .pfit-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; font-size: 13px; color: var(--dark-text-muted, #a3a89f); }
+.pfit-input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--dark-border, #343b36); border-radius: 6px; background: var(--dark-bg-2, #262c28); color: var(--dark-text, #e9e7e1); font: 16px/1.2 var(--font, sans-serif); }
+.pfit-input[aria-invalid="true"] { border-color: #e8a07a; }
+.pfit .pfit-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
+.pfit-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--dark-accent, #7fa698); }
+.pfit-check input[aria-invalid="true"] { outline: 2px solid #e8a07a; outline-offset: 1px; }
+.pfit-check a { color: var(--dark-accent, #7fa698); }
+.pfit-indent { margin-left: 30px; }
+.pfit-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.pfit-status { min-height: 20px; margin: 0; font-size: 13px; }
+.pfit-status.bad { color: #e8a07a; }
+.pfit-row { display: flex; justify-content: flex-end; gap: 8px; }
+.pfit-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+.pfit-done-title { margin: 0; font-size: 18px; }
 `;
 
 function el(tag, props, children) {
@@ -95,7 +125,8 @@ const svgEl = (tag, attrs) => {
 const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 // opts.input: ThreeScene.photoFitInput() -- { productKey, model, material };
-// opts.onSend(job): optional, the request from the window (job.getBlobs()).
+// opts.send: optional, the request from the window (the page's photoFitSend):
+//   { ready() -> Promise<{ contactProblem(phone, email), failed }>, submit(request) -> Promise<boolean> }.
 // Resolves when the window closes.
 export function openPhotoFit(opts) {
   const input = opts.input;
@@ -128,7 +159,7 @@ export function openPhotoFit(opts) {
   const againInput = el('input', { type: 'file', accept: 'image/*' });
   const againLabel = el('label', { class: 'pfit-file pfit-btn' }, [TEXT.pickAgain, againInput]);
   const saveBtn = el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.save });
-  const sendBtn = opts.onSend ? el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.send }) : null;
+  const sendBtn = opts.send ? el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.send }) : null;
   const bar = el('div', { class: 'pfit-bar', hidden: true }, [
     modeBtn('corners', TEXT.modeCorners), modeBtn('restore', TEXT.modeRestore), modeBtn('erase', TEXT.modeErase),
     size, undoBtn, compareBtn, addBtn, againLabel, el('span', { class: 'pfit-spacer' }), saveBtn,
@@ -274,8 +305,10 @@ export function openPhotoFit(opts) {
   // ---- pointers -----------------------------------------------------------------
   const pointers = new Map();
   let drag = null;            // { part, corner } | { part, band } | { stroke } | { pan } | { pinch }
+  // the send block lies over the photo: its fields, boxes and scroll are its own
+  const onPanel = e => !!(e.target.closest && e.target.closest('.pfit-send, .pfit-done'));
   stage.addEventListener('pointerdown', e => {
-    if (!photo || view.hidden) return;
+    if (!photo || view.hidden || onPanel(e)) return;
     stage.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (pointers.size === 2) {
@@ -348,7 +381,7 @@ export function openPhotoFit(opts) {
   };
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
-  stage.addEventListener('wheel', e => { if (!photo || view.hidden) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  stage.addEventListener('wheel', e => { if (!photo || view.hidden || onPanel(e)) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
 
   // ---- controls -----------------------------------------------------------------
   function setMode(m) {
@@ -398,13 +431,99 @@ export function openPhotoFit(opts) {
       return null;
     }).finally(() => { saveBtn.disabled = false; });
   });
-  // The request from the window (Task 7 fills the job's use): both pictures made from the canvas.
+  // ---- «Отправить мастерам»: the request straight from here -----------------------------
+  // The site's request code (via opts.send) comes down on the first open of the block. The pictures are
+  // made from the canvas only on «Отправить» and only while the box is ticked; they go with the request
+  // and nowhere else. One tap, one request; a failure keeps the photo and says so.
+  let hideSend = null;
   if (sendBtn) {
-    sendBtn.addEventListener('click', () => opts.onSend({
-      getBlobs: () => renderer.toJpegBlob({ withStone: true })
-        .then(photoBlob => renderer.toJpegBlob({ withStone: false }).then(room => ({ photo: photoBlob, room }))),
-      release: () => close(true),
-    }));
+    const field = (label, input) => el('label', { class: 'pfit-field' }, [el('span', { text: label }), input]);
+    const phoneInput = el('input', { type: 'tel', class: 'pfit-input', name: 'phone', autocomplete: 'tel', inputmode: 'tel', placeholder: '+7 (___) ___-__-__' });
+    const emailInput = el('input', { type: 'email', class: 'pfit-input', name: 'email', autocomplete: 'email', placeholder: 'name@mail.ru' });
+    const nameInput = el('input', { type: 'text', class: 'pfit-input', name: 'name', autocomplete: 'name' });
+    const trap = el('input', { type: 'text', name: 'website', class: 'pfit-trap', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
+    const attach = el('input', { type: 'checkbox', checked: true });
+    const consent = el('input', { type: 'checkbox', checked: false, required: true });
+    // the consent and the policy open beside: the photo here stays
+    const consentText = el('span', {}, [
+      'Даю своё согласие на ',
+      el('a', { href: '/sayanmramor-site/soglasie.html', target: '_blank', rel: 'noopener', text: 'обработку моих персональных данных' }),
+      ' (',
+      el('a', { href: '/sayanmramor-site/privacy.html', target: '_blank', rel: 'noopener', text: 'политика конфиденциальности' }),
+      ')',
+    ]);
+    const status = el('p', { class: 'pfit-status', role: 'status' });
+    const goBtn = el('button', { type: 'submit', class: 'pfit-btn pfit-main', text: TEXT.sendGo });
+    const backBtn = el('button', { type: 'button', class: 'pfit-btn', text: TEXT.back });
+    const form = el('form', { class: 'pfit-send', novalidate: '', hidden: true }, [
+      el('h3', { class: 'pfit-send-title', text: TEXT.send }),
+      el('p', { class: 'pfit-note', text: TEXT.sendLead }),
+      field(TEXT.phone, phoneInput), field(TEXT.email, emailInput), field(TEXT.name, nameInput), trap,
+      el('label', { class: 'pfit-check' }, [attach, el('span', { text: TEXT.attach })]),
+      el('p', { class: 'pfit-note pfit-indent', text: TEXT.attachNote }),
+      el('label', { class: 'pfit-check' }, [consent, consentText]),
+      status,
+      el('div', { class: 'pfit-row' }, [backBtn, goBtn]),
+    ]);
+    const done = el('div', { class: 'pfit-done', hidden: true }, [
+      el('p', { class: 'pfit-done-title', text: TEXT.done }), el('p', { class: 'pfit-note', text: TEXT.doneLead }),
+    ]);
+    stage.append(form, done);
+
+    let helper = null;
+    const ready = () => helper || (helper = opts.send.ready().catch(err => { helper = null; throw err; }));
+    const say = (text, bad) => { status.textContent = text || ''; status.classList.toggle('bad', !!bad); };
+    sendBtn.addEventListener('click', () => {
+      form.hidden = false;
+      bar.hidden = true;
+      ready().catch(() => {});
+      phoneInput.focus();
+    });
+    hideSend = () => {
+      if (form.hidden) return false;
+      form.hidden = true;
+      bar.hidden = false;
+      say('');
+      sendBtn.focus();
+      return true;
+    };
+    backBtn.addEventListener('click', hideSend);
+    const pictures = () => renderer.toJpegBlob({ withStone: true })
+      .then(photoBlob => renderer.toJpegBlob({ withStone: false }).then(room => ({ photo: photoBlob, room })));
+    const send = PF.oneAtATime(() => {
+      say('');
+      [phoneInput, emailInput, consent].forEach(i => i.removeAttribute('aria-invalid'));
+      return ready().then(h => {
+        const values = { name: nameInput.value.trim(), phone: phoneInput.value.trim(), email: emailInput.value.trim(), consent: consent.checked };
+        const problem = PF.sendProblem(values, h.contactProblem);
+        if (problem) {
+          say(problem.message, true);
+          const bad = { phone: phoneInput, email: emailInput, consent }[problem.field];
+          if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); }
+          return null;
+        }
+        goBtn.disabled = true;
+        goBtn.textContent = TEXT.sending;
+        const withPhoto = attach.checked;
+        return (withPhoto ? pictures() : Promise.resolve({}))
+          .then(pics => opts.send.submit({
+            name: values.name, phone: values.phone, email: values.email, website: trap.value,
+            withPhoto, photo: pics.photo, room: pics.room,
+          }))
+          .then(ok => {
+            if (closed) return;
+            if (!ok) { say(h.failed || TEXT.sendFailed, true); return; }
+            // it went: the photo leaves this page, the window says so
+            letGo();
+            [form, view, pick, bar, hint].forEach(n => { n.hidden = true; });
+            hideSend = null;
+            done.hidden = false;
+            xBtn.focus();
+          }, () => say(h.failed || TEXT.sendFailed, true))
+          .finally(() => { goBtn.disabled = false; goBtn.textContent = TEXT.sendGo; });
+      }, () => say(TEXT.sendFailed, true));
+    });
+    form.addEventListener('submit', e => { e.preventDefault(); send(); });
   }
 
   // ---- the photo --------------------------------------------------------------
@@ -445,11 +564,9 @@ export function openPhotoFit(opts) {
   againInput.addEventListener('change', () => { takePhoto(againInput.files[0]); againInput.value = ''; });
 
   // ---- closing: everything of the photo goes ----------------------------------------
-  function close(force) {
-    if (closed) return;
-    if (!force && photo && !window.confirm(TEXT.closeAsk)) return;
-    closed = true;
+  function letGo() {
     if (frame) cancelAnimationFrame(frame);
+    frame = 0;
     if (bitmap) bitmap.close();
     bitmap = null;
     if (renderer) renderer.dispose();
@@ -460,6 +577,12 @@ export function openPhotoFit(opts) {
     parts = [];
     photo = null;
     stoneImage = null;
+  }
+  function close(force) {
+    if (closed) return;
+    if (!force && photo && !window.confirm(TEXT.closeAsk)) return;
+    closed = true;
+    letGo();
     window.removeEventListener('resize', layout);
     document.removeEventListener('keydown', onKey);
     root.remove();
@@ -469,7 +592,7 @@ export function openPhotoFit(opts) {
     if (opener && opener.focus) opener.focus();
     resolveClosed();
   }
-  const onKey = e => { if (e.key === 'Escape') close(false); };
+  const onKey = e => { if (e.key === 'Escape' && !(hideSend && hideSend())) close(false); };
   xBtn.addEventListener('click', () => close(false));
   window.addEventListener('resize', layout);
   document.addEventListener('keydown', onKey);

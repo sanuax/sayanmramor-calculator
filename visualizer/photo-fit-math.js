@@ -143,5 +143,34 @@
   const DIRECTION = { stoleshnitsa_kuhnya: 'kuhnya', stoleshnitsa_vannaya: 'vannaya', podokonnik: 'podokonniki' };
   const directionFor = productKey => DIRECTION[productKey] || '';
 
-  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor };
+  // «Отправить мастерам»: the files of the request, as the handler (server/lead.php) names them in the
+  // letter. The pictures go only while the box «Приложить фото к заявке» is ticked; the passport always,
+  // when it was made in time.
+  function sendFiles({ withPhoto, photo, room, passport }) {
+    const files = withPhoto ? [
+      { key: 'photo', blob: photo, name: 'foto-s-kamnem.jpg' },
+      { key: 'room', blob: room, name: 'foto-pomeshcheniya.jpg' },
+    ] : [];
+    if (passport) files.push({ key: 'passport', blob: passport, name: 'passport.pdf' });
+    return files.filter(f => f.blob);
+  }
+  // One tap, one request: while an answer is awaited, a further call gets the same promise.
+  function oneAtATime(fn) {
+    let pending = null;
+    return (...args) => {
+      if (pending) return pending;
+      let started;
+      try { started = Promise.resolve(fn(...args)); } catch (e) { started = Promise.reject(e); }
+      pending = started.finally(() => { pending = null; });
+      return pending;
+    };
+  }
+  // What stops the request: the consent box first, then the contacts (the site's own rule,
+  // OfferForm.contactProblem). null when it may go.
+  function sendProblem(values, contactProblem) {
+    if (!values.consent) return { field: 'consent', message: 'Отметьте согласие на обработку персональных данных.' };
+    return contactProblem(values.phone, values.email);
+  }
+
+  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor, sendFiles, oneAtATime, sendProblem };
 });

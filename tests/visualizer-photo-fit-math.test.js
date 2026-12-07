@@ -89,3 +89,34 @@ test('the fitting takes the piece from the 3D model: the run and its wings, or t
   });
   assert.equal(M.inputFrom(null, 'stoleshnitsa_vannaya').parts[0].depthMm, 550);
 });
+
+// «Отправить мастерам» (2026-12-07): the request straight from the window, with the pictures only
+// when the box «Приложить фото к заявке» stays ticked; one tap, one request.
+test('the request from the fitting: files only when the box is ticked, named for the letter', () => {
+  const P = { photo: 1 }, R = { room: 1 }, D = { pdf: 1 };
+  assert.deepEqual(M.sendFiles({ withPhoto: false, photo: P, room: R, passport: D }).map(f => f.key), ['passport']);
+  const all = M.sendFiles({ withPhoto: true, photo: P, room: R, passport: D });
+  assert.deepEqual(all.map(f => [f.key, f.name]),
+    [['photo', 'foto-s-kamnem.jpg'], ['room', 'foto-pomeshcheniya.jpg'], ['passport', 'passport.pdf']]);
+  assert.equal(all[0].blob, P);
+  assert.deepEqual(M.sendFiles({ withPhoto: true, photo: P, room: R, passport: null }).map(f => f.key), ['photo', 'room'], 'no passport: the pictures still go');
+});
+
+test('one tap sends one request: a second tap while the first waits gets the same answer', async () => {
+  let calls = 0, done;
+  const send = M.oneAtATime(() => { calls++; return new Promise(r => { done = r; }); });
+  const a = send(), b = send();
+  assert.equal(calls, 1);
+  done(false);
+  assert.equal(await a, false);
+  assert.equal(await b, false);
+  send();
+  assert.equal(calls, 2, 'after the answer (a failure) the client may try again');
+});
+
+test('the send block asks for the consent first, then a phone or an e-mail', () => {
+  const contact = (p, m) => (p || m ? null : { field: 'phone', message: 'Укажите телефон или почту' });
+  assert.equal(M.sendProblem({ phone: '+7 999 123-45-67', consent: false }, contact).field, 'consent');
+  assert.equal(M.sendProblem({ phone: '', email: '', consent: true }, contact).field, 'phone');
+  assert.equal(M.sendProblem({ phone: '+7 999 123-45-67', consent: true }, contact), null);
+});
