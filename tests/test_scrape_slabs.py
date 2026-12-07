@@ -726,6 +726,19 @@ class HasPhotoTests(unittest.TestCase):
             self.assertFalse(scrape_slabs.has_photo(images_dir, 'a-gold'))
 
 
+class SaveDataTests(unittest.TestCase):
+    def test_a_save_cut_short_keeps_the_previous_file_whole(self):
+        # The weekly job may stop the scraper at its time limit and publish what is on disk.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'slabs.json'
+            scrape_slabs.save_data({'stones': [{'id': 'a'}]}, path)
+            before = path.read_bytes()
+            with self.assertRaises(TypeError):
+                scrape_slabs.save_data({'stones': [{'id': 'a'}, {'id': object()}]}, path)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ['slabs.json'])
+
+
 NEW_MARKUP_FIXTURE_PATH = Path(__file__).resolve().parent / 'fixtures' / 'delicato-brown-slabs-2026-11.html'
 
 

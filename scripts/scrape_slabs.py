@@ -521,6 +521,7 @@ def fetch_rendered_html(page, url, debug=False):
 
 import argparse
 import json
+import os
 import random
 import sys
 import time
@@ -545,8 +546,15 @@ def save_data(data, output_path):
     data = dict(data)
     data['updated_at'] = datetime.now(timezone.utc).astimezone().isoformat(timespec='seconds')
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    # Written beside the file and swapped in whole: the weekly job may stop the scraper at its
+    # time limit and publish what is on disk.
+    tmp_path = output_path.with_name(output_path.name + '.tmp')
+    try:
+        with open(tmp_path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, output_path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
     return data
 
 
