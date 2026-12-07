@@ -196,6 +196,213 @@
   const DIRECTION = { stoleshnitsa_kuhnya: 'kuhnya', stoleshnitsa_vannaya: 'vannaya', podokonnik: 'podokonniki' };
   const directionFor = productKey => DIRECTION[productKey] || '';
 
+  // ---- the shapes (2026-12-08, the owner: «учти все формы у КАЖДОГО изделия») -----
+  // The client sets a point on every corner of the piece that the photo shows (Г 6,
+  // П 8, a bay sill 6...); what the shape is comes from the configurator. A shape:
+  //   points: { id, plan: [u, v], role: 'corner' | 'mid' } -- u along the (back)
+  //           wall, v out of it into the room, mm; where they start on the photo;
+  //   parts:  { corners: [ref x4], plan: [[x, y] x4], front, seam, curve } -- each
+  //           part in its own plan (x along it, y from its wall), so the stone runs
+  //           along each part and its edge hangs at its front. A corner the client
+  //           does not set (on a seam, at a wall) is { cross: [a, b, c, d] }: where
+  //           line ab meets line cd on the photo -- a perspective keeps lines
+  //           straight, so the parts meet at the seam without a gap.
+  const SHAPE_NOTE = 'Форма по типичным размерам: размеры формы ещё не введены';
+  const pt = (id, u, v, role) => ({ id, plan: [u, v], role: role || 'corner' });
+  const rect = (L, W) => [[0, 0], [L, 0], [L, W], [0, W]];
+
+  function straightShape(L, W) {
+    return {
+      kind: 'straight',
+      points: [pt('w0', 0, 0), pt('w1', L, 0), pt('f1', L, W), pt('f0', 0, W)],
+      parts: [{ corners: ['w0', 'w1', 'f1', 'f0'], plan: rect(L, W), front: [[[L, W], [0, W]]], seam: null, curve: null }],
+    };
+  }
+  // A wing: from the main run's front (the seam) out into the room along a side wall.
+  const wingPart = (X, side) => (Lw, Ww) => ({
+    corners: [X, side + '0', side + '1', side === 'e' ? 'i' : 'i' + side.slice(1)],
+    plan: rect(Lw, Ww), front: [[[0, Ww], [Lw, Ww]]], seam: [1, 0, 0], curve: null,
+  });
+  // Г: the wing at the left or the right end of the run.
+  function lShape(corner, L, W, Ww, Lw, kind) {
+    const left = corner === 'left';
+    const uWall = left ? 0 : L, uIn = left ? Ww : L - Ww;
+    const end = left ? 'w1' : 'w0', endFront = left ? 'f1' : 'f0';
+    const X = { cross: [endFront, 'i', 'c', 'e0'] };
+    const main = {
+      corners: left ? ['c', 'w1', 'f1', X] : ['w0', 'c', X, 'f0'],
+      plan: rect(L, W), front: [[[left ? L : 0, W], [uIn, W]]], seam: null, curve: null,
+    };
+    return {
+      kind: kind || 'lshape',
+      points: [pt('c', uWall, 0), pt(end, L - uWall, 0), pt(endFront, L - uWall, W), pt('i', uIn, W),
+        pt('e1', uIn, W + Lw), pt('e0', uWall, W + Lw)],
+      parts: [main, wingPart(X, 'e')(Lw, Ww)],
+    };
+  }
+  // П: a wing at each end.
+  function uShape(L, W, Ww, Lw) {
+    const XL = { cross: ['iR', 'iL', 'cL', 'eL0'] }, XR = { cross: ['iL', 'iR', 'cR', 'eR0'] };
+    return {
+      kind: 'ushape',
+      points: [pt('cL', 0, 0), pt('cR', L, 0), pt('iR', L - Ww, W), pt('iL', Ww, W),
+        pt('eL1', Ww, W + Lw), pt('eL0', 0, W + Lw), pt('eR1', L - Ww, W + Lw), pt('eR0', L, W + Lw)],
+      parts: [
+        { corners: ['cL', 'cR', XR, XL], plan: rect(L, W), front: [[[Ww, W], [L - Ww, W]]], seam: null, curve: null },
+        wingPart(XL, 'eL')(Lw, Ww), wingPart(XR, 'eR')(Lw, Ww),
+      ],
+    };
+  }
+  // Эркерный: the bay (a trapezoid into the window) and the run, one stone: no seam,
+  // both parts in the same plan so the stone goes on across.
+  function bayShape(L, W, D, F) {
+    const a = (L - F) / 2, b = (L + F) / 2;
+    return {
+      kind: 'sill-bay',
+      points: [pt('n0', 0, 0), pt('d0', a, -D), pt('d1', b, -D), pt('n1', L, 0), pt('f1', L, W), pt('f0', 0, W)],
+      parts: [
+        { corners: ['n0', 'n1', 'f1', 'f0'], plan: rect(L, W), front: [[[L, W], [0, W]]], seam: null, curve: null },
+        { corners: ['d0', 'd1', 'n1', 'n0'], plan: [[a, -D], [b, -D], [L, 0], [0, 0]], front: [], seam: null, curve: null },
+      ],
+    };
+  }
+  // Эркерный радиусный: the run's four corners and the middle of the arc (how deep
+  // the arc looks on the photo; the order keeps its own depth).
+  function bayRadiusShape(L, W, D) {
+    const s = straightShape(L, W);
+    s.kind = 'sill-bay-radius';
+    s.points.push(pt('m', L / 2, -D, 'mid'));
+    s.parts[0].curve = { type: 'arc', depthMm: D, mid: 'm' };
+    return s;
+  }
+  // Фигурный: the front a wave, fuller in the middle (GeometryModel.sillPlan).
+  function figuredShape(L, W) {
+    const A = Math.min(W * 0.3, 100);
+    const s = straightShape(L, W - 2 * A);
+    s.kind = 'sill-figured';
+    s.parts[0].curve = { type: 'wave', ampMm: A, depthMm: W };
+    s.parts[0].front = [];
+    return s;
+  }
+  const waveAt = (curve, L, u) => curve.depthMm - curve.ampMm + curve.ampMm * Math.cos(Math.PI * 2 * (u - L / 2) / L);
+
+  function shapeFor(productKey, model) {
+    const fit = inputFrom(model, productKey);
+    const L = fit.parts[0].lengthMm, W = fit.parts[0].depthMm;
+    let shape = straightShape(L, W), note = '';
+    const sill = productKey === 'podokonnik' && model && model.sill;
+    if (!fit.typical && sill && sill.variant && sill.variant !== 'straight') {
+      const prm = sill.params || {};
+      if (!sill.plan) note = SHAPE_NOTE;
+      else if (sill.variant === 'corner') shape = lShape('right', L, W, W, mm(prm.armLengthM) - W, 'sill-corner');
+      else if (sill.variant === 'bay') shape = bayShape(L, W, mm(prm.bayDepthM), mm(prm.bayFrontM));
+      else if (sill.variant === 'bay-radius') shape = bayRadiusShape(L, W, mm(prm.bayDepthM));
+      else if (sill.variant === 'figured') shape = figuredShape(L, W);
+    }
+    const wings = !fit.typical && model && Array.isArray(model.wings) ? model.wings.filter(w => w.widthM > 0 && w.lengthM > 0) : [];
+    if (productKey !== 'podokonnik' && wings.length === 2) shape = uShape(L, W, mm(wings[0].widthM), mm(wings[0].lengthM));
+    else if (productKey !== 'podokonnik' && wings.length === 1) shape = lShape(wings[0].corner === 'right' ? 'right' : 'left', L, W, mm(wings[0].widthM), mm(wings[0].lengthM));
+    return Object.assign(shape, { typical: fit.typical, note, thicknessMm: fit.thicknessMm });
+  }
+
+  // Where the points stand before the client moves them: the shape's plan laid
+  // into the typical view (the far side at 55% of the height, the near at 80%).
+  function initialPoints(shape, w, h) {
+    const us = shape.points.map(p => p.plan[0]), vs = shape.points.map(p => p.plan[1]);
+    const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+    const H = quadToQuad([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], initialQuad(w, h));
+    const out = {};
+    shape.points.forEach(p => { out[p.id] = apply(H, p.plan); });
+    return out;
+  }
+
+  const refAt = (ref, pts) => (typeof ref === 'string' ? (pts[ref] || null)
+    : lineCross(pts[ref.cross[0]], pts[ref.cross[1]], pts[ref.cross[2]], pts[ref.cross[3]]));
+  // A part on the photo: its four corners and its matrix plan -> photo; null when
+  // the points do not make it (mixed up, lines that never meet).
+  function partOnPhoto(part, pts) {
+    const photo = part.corners.map(r => refAt(r, pts));
+    if (photo.some(p => !p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) || !isConvexQuad(photo)) return null;
+    const H = quadToQuad(part.plan, photo);
+    return H && H.every(Number.isFinite) ? { photo, H } : null;
+  }
+
+  // How deep the arc of a radius bay looks: the middle point taken back into the plan.
+  function arcDepthFromHandle(shape, pts) {
+    const part = shape.parts.find(p => p.curve && p.curve.type === 'arc');
+    if (!part) return 0;
+    const D = part.curve.depthMm, L = part.plan[1][0];
+    const on = partOnPhoto(part, pts);
+    const back = on && invert3(on.H);
+    const m = back && pts[part.curve.mid] ? apply(back, pts[part.curve.mid]) : null;
+    if (!m || !Number.isFinite(m[1])) return D;
+    return Math.min(Math.max(-m[1], 0.2 * D), 3 * D, L / 2);
+  }
+  function arcPoints(L, D) {
+    const R = (L * L / 4 + D * D) / (2 * D), half = Math.asin(Math.min(1, L / 2 / R)), out = [];
+    for (let i = 0; i <= 24; i++) { const a = -half + 2 * half * (i / 24); out.push([L / 2 + R * Math.sin(a), -(R * Math.cos(a) - (R - D))]); }
+    return out;
+  }
+
+  // The pieces to draw: every part's top (its outline on the photo; a curve by its
+  // points) and its edge under the front, piece by piece along it. The edge goes
+  // down the way the part's own side goes from its wall to its front, as long as
+  // that times thickness / depth (as edgeBand).
+  function piecesFor(shape, pts, opts) {
+    const T = (shape.thicknessMm || 20) * (opts && opts.bandK != null ? opts.bandK : 1);
+    const out = [];
+    shape.parts.forEach((part, index) => {
+      const on = partOnPhoto(part, pts);
+      if (!on) return;
+      const toPhoto = p => apply(on.H, p);
+      const L = part.plan[1][0];
+      let outline = part.plan, front = part.front;
+      if (part.curve && part.curve.type === 'arc') {
+        outline = arcPoints(L, arcDepthFromHandle(shape, pts)).concat([part.plan[2], part.plan[3]]);
+      } else if (part.curve && part.curve.type === 'wave') {
+        const wave = [];
+        for (let i = 16; i >= 0; i--) { const u = L * i / 16; wave.push([u, waveAt(part.curve, L, u)]); }
+        outline = [[0, 0], [L, 0]].concat(wave);
+        front = wave.slice(0, -1).map((p, i) => [p, wave[i + 1]]);
+      }
+      out.push({ photo: on.photo, plan: part.plan, poly: outline.map(toPhoto), band: false, seam: part.seam, part: index });
+      let run = 0;
+      front.forEach(([a, b]) => {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const down = p => {
+          const top = toPhoto(p), back = toPhoto([p[0], 0]), k = p[1] > 0 ? T / p[1] : 0;
+          return [top[0] + (top[0] - back[0]) * k, top[1] + (top[1] - back[1]) * k];
+        };
+        const photo = [toPhoto(a), toPhoto(b), down(b), down(a)];
+        if (photo.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))) {
+          out.push({ photo, plan: [[run, 0], [run + len, 0], [run + len, T], [run, T]], poly: photo, band: true, seam: null, part: index });
+        }
+        run += len;
+      });
+    });
+    return out;
+  }
+
+  // What the window says: parts the points do not make, and a seam that falls off
+  // its side wall (the wing on the photo is not the length of the order).
+  function shapeProblems(shape, pts) {
+    const crossed = [];
+    let mismatch = false;
+    shape.parts.forEach((part, index) => {
+      if (!partOnPhoto(part, pts)) crossed.push(index);
+      part.corners.forEach(r => {
+        if (typeof r === 'string') return;
+        const X = refAt(r, pts);
+        if (!X) return;
+        const c = pts[r.cross[2]], d = pts[r.cross[3]];
+        const dx = d[0] - c[0], dy = d[1] - c[1], len2 = dx * dx + dy * dy;
+        const t = len2 ? ((X[0] - c[0]) * dx + (X[1] - c[1]) * dy) / len2 : 0;
+        if (t < -0.1 || t > 1.1) mismatch = true;
+      });
+    });
+    return { crossed, mismatch };
+  }
+
   // «Отправить мастерам»: the files of the request, as the handler (server/lead.php) names them in the
   // letter. The pictures go only while the box «Приложить фото к заявке» is ticked; the passport always,
   // when it was made in time.
@@ -226,5 +433,5 @@
   }
 
   return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor, sendFiles, oneAtATime, sendProblem,
-    quadToQuad, lineCross, triangulate };
+    quadToQuad, lineCross, triangulate, shapeFor, initialPoints, piecesFor, shapeProblems, arcDepthFromHandle, SHAPE_NOTE };
 });

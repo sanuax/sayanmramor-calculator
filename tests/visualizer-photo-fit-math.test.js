@@ -150,3 +150,123 @@ test('triangulate: a square in two, a wave in n - 2, the area kept, either way r
     assert.ok(near(polyArea(pts, idx), shoelace(pts), 1e-6));
   });
 });
+
+// ---- the shapes of countertops and sills (2026-12-08, the owner: «учти все формы», Г and П by 6 and 8 points)
+const G = require('../visualizer/geometry-model.js');
+const kitchen = (wings, shape) => ({ widthM: 0.6, lengthM: 3, wings: wings || [], shape: shape || 'straight', visualThicknessM: 0.02 });
+const sill = (variant, params) => {
+  const W = 0.3, L = 1.5;
+  return { widthM: W, lengthM: L, wings: [], shape: 'straight', visualThicknessM: 0.02, sill: { variant, params: params || {}, plan: G.sillPlan(variant, W, L, params || {}) } };
+};
+const tops = pieces => pieces.filter(p => !p.band);
+const finite = pieces => pieces.every(p => p.photo.concat(p.poly).every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)));
+const shoelace = pts => Math.abs(pts.reduce((s, [x1, y1], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; return s + x1 * y2 - x2 * y1; }, 0)) / 2;
+
+test('a straight countertop: four points, one part, the edge along its front', () => {
+  const s = M.shapeFor('stoleshnitsa_kuhnya', kitchen());
+  assert.equal(s.kind, 'straight');
+  assert.equal(s.points.length, 4);
+  assert.equal(s.parts.length, 1);
+  assert.equal(s.parts[0].front.length, 1);
+  const pieces = M.piecesFor(s, M.initialPoints(s, 1600, 1200));
+  assert.equal(tops(pieces).length, 1);
+  assert.ok(pieces.some(p => p.band));
+  assert.ok(finite(pieces));
+});
+
+test('Г with the wing left and right: six points, the wing on its own side, both parts meet at the seam', () => {
+  ['left', 'right'].forEach(corner => {
+    const s = M.shapeFor('stoleshnitsa_kuhnya', kitchen([{ widthM: 0.6, lengthM: 1.2, corner }], 'lshape'));
+    assert.equal(s.kind, 'lshape');
+    assert.equal(s.points.length, 6, corner);
+    assert.equal(s.parts.length, 2);
+    const wallEnd = s.points.find(p => p.id === 'e0');
+    assert.equal(wallEnd.plan[0], corner === 'left' ? 0 : 3000, corner + ': the wing at its own end');
+    const pts = M.initialPoints(s, 1600, 1200);
+    const [main, wing] = tops(M.piecesFor(s, pts));
+    const shared = main.photo.filter(a => wing.photo.some(b => near(a[0], b[0]) && near(a[1], b[1])));
+    assert.equal(shared.length, 1, corner + ': the seam starts at the same point in both parts');
+    // and the wing's inner corner lies on the main run's front: the seam has no gap
+    const [x, i] = [shared[0], pts.i], f = main.photo.find(q => near(q[0], pts[corner === 'left' ? 'f1' : 'f0'][0]));
+    assert.ok(Math.abs((i[0] - x[0]) * (f[1] - x[1]) - (i[1] - x[1]) * (f[0] - x[0])) < 1e-6 * Math.hypot(f[0] - x[0], f[1] - x[1]) * Math.hypot(i[0] - x[0], i[1] - x[1]), corner);
+    assert.ok(wing.seam, 'the seam is drawn');
+    assert.ok(M.piecesFor(s, pts).filter(p => p.band).length >= 2, 'the edge along the main run and the wing');
+  });
+});
+
+test('П: eight points, three parts, two seams', () => {
+  const w = { widthM: 0.6, lengthM: 1.2 };
+  const s = M.shapeFor('stoleshnitsa_vannaya', kitchen([Object.assign({ corner: 'left' }, w), Object.assign({ corner: 'right' }, w)], 'ushape'));
+  assert.equal(s.kind, 'ushape');
+  assert.equal(s.points.length, 8);
+  const t = tops(M.piecesFor(s, M.initialPoints(s, 1600, 1200)));
+  assert.equal(t.length, 3);
+  assert.equal(t.filter(p => p.seam).length, 2);
+});
+
+test('a corner sill: six points, the main run and the arm', () => {
+  const s = M.shapeFor('podokonnik', sill('corner', { armLengthM: 1.2 }));
+  assert.equal(s.kind, 'sill-corner');
+  assert.equal(s.points.length, 6);
+  assert.equal(s.parts.length, 2);
+});
+
+test('a bay sill: six points, a rectangle and the bay as one stone (no seam), the bay as the configurator draws it', () => {
+  const s = M.shapeFor('podokonnik', sill('bay', { bayDepthM: 0.4, bayFrontM: 0.8 }));
+  assert.equal(s.kind, 'sill-bay');
+  assert.equal(s.points.length, 6);
+  assert.equal(s.parts.length, 2);
+  assert.ok(s.parts.every(p => !p.seam));
+  const bay = s.parts[1].plan.map(p => p.map(Math.round));
+  assert.deepEqual(bay, [[350, -400], [1150, -400], [1500, 0], [0, 0]]);
+});
+
+test('a radius bay: four corners and the middle of the arc; the stone covers the area of the plan', () => {
+  const m = sill('bay-radius', { bayDepthM: 0.3 });
+  const s = M.shapeFor('podokonnik', m);
+  assert.equal(s.kind, 'sill-bay-radius');
+  assert.equal(s.points.length, 5);
+  assert.equal(s.points.filter(p => p.role === 'mid').length, 1);
+  const pts = M.initialPoints(s, 1600, 1200);
+  assert.ok(near(M.arcDepthFromHandle(s, pts), 300, 1e-6));
+  const [top] = tops(M.piecesFor(s, pts));
+  assert.ok(top.poly.length >= 26, 'the arc drawn by its points');
+  const back = M.quadToQuad(top.photo, top.plan);
+  const mm2 = shoelace(top.poly.map(p => M.apply(back, p)));
+  assert.ok(Math.abs(mm2 / (m.sill.plan.areaM2 * 1e6) - 1) < 0.01, String(mm2));
+});
+
+test('a figured sill: four points, the wave of its front, the edge along the wave', () => {
+  const s = M.shapeFor('podokonnik', sill('figured'));
+  assert.equal(s.kind, 'sill-figured');
+  assert.equal(s.points.length, 4);
+  const pieces = M.piecesFor(s, M.initialPoints(s, 1600, 1200));
+  assert.equal(pieces.filter(p => p.band).length, 16);
+});
+
+test('a sill shape without its own sizes is drawn straight, and the window says so', () => {
+  const s = M.shapeFor('podokonnik', sill('bay', { bayDepthM: 0, bayFrontM: 0 }));
+  assert.equal(s.kind, 'straight');
+  assert.equal(s.note, 'Форма по типичным размерам: размеры формы ещё не введены');
+  assert.equal(M.shapeFor('podokonnik', sill('straight')).note, '');
+});
+
+test('Г with points the client mixed up: no NaN, the part is not drawn, the window is told', () => {
+  const s = M.shapeFor('stoleshnitsa_kuhnya', kitchen([{ widthM: 0.6, lengthM: 1.2, corner: 'left' }], 'lshape'));
+  const pts = M.initialPoints(s, 1600, 1200);
+  // the front of the main run made parallel to the side wall: they never meet
+  const bad = Object.assign({}, pts, { f1: [pts.i[0] + (pts.e0[0] - pts.c[0]), pts.i[1] + (pts.e0[1] - pts.c[1])] });
+  const problems = M.shapeProblems(s, bad);
+  assert.ok(problems.crossed.length >= 1);
+  assert.ok(finite(M.piecesFor(s, bad)));
+});
+
+test('Г whose wing on the photo does not fit its sizes: the window says the sizes do not match', () => {
+  const s = M.shapeFor('stoleshnitsa_kuhnya', kitchen([{ widthM: 0.6, lengthM: 1.2, corner: 'left' }], 'lshape'));
+  const pts = M.initialPoints(s, 1600, 1200);
+  assert.equal(M.shapeProblems(s, pts).mismatch, false);
+  // the wing's wall end pulled back past the seam: the seam is no longer on the side wall
+  const c = pts.c, e0 = pts.e0;
+  const bad = Object.assign({}, pts, { e0: [c[0] + (e0[0] - c[0]) * 0.2, c[1] + (e0[1] - c[1]) * 0.2] });
+  assert.equal(M.shapeProblems(s, bad).mismatch, true);
+});
