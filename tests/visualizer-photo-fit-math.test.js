@@ -120,3 +120,33 @@ test('the send block asks for the consent first, then a phone or an e-mail', () 
   assert.equal(M.sendProblem({ phone: '', email: '', consent: true }, contact).field, 'phone');
   assert.equal(M.sendProblem({ phone: '+7 999 123-45-67', consent: true }, contact), null);
 });
+
+// ---- every shape (2026-12-08): pieces with their own perspective, photo -> plan
+test('quadToQuad takes four points onto four others', () => {
+  const from = [[0, 0], [1200, 0], [1000, 600], [200, 600]];
+  const to = [[310, 420], [905, 433], [1102, 760], [140, 741]];
+  const H = M.quadToQuad(from, to);
+  from.forEach((p, i) => { const q = M.apply(H, p); assert.ok(near(q[0], to[i][0], 1e-6) && near(q[1], to[i][1], 1e-6), String(i)); });
+});
+
+test('lineCross: where two lines meet; none for parallel ones', () => {
+  assert.deepEqual(M.lineCross([0, 0], [10, 0], [5, -5], [5, 5]).map(Math.round), [5, 0]);
+  const far = M.lineCross([0, 0], [10, 0], [0, 1], [10, 1]);
+  assert.equal(far, null);
+  assert.deepEqual(M.lineCross([0, 0], [1, 1], [4, 0], [3, 1]).map(v => +v.toFixed(6)), [2, 2], 'beyond both segments');
+});
+
+test('triangulate: a square in two, a wave in n - 2, the area kept, either way round', () => {
+  const polyArea = (pts, idx) => { let s = 0; for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [pts[idx[i]], pts[idx[i + 1]], pts[idx[i + 2]]]; s += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2; } return s; };
+  const shoelace = pts => Math.abs(pts.reduce((s, [x1, y1], i) => { const [x2, y2] = pts[(i + 1) % pts.length]; return s + x1 * y2 - x2 * y1; }, 0)) / 2;
+  assert.equal(M.triangulate([[0, 0], [1, 0], [1, 1], [0, 1]]).length, 6);
+  const wave = [[0, 0]];
+  for (let i = 0; i <= 15; i++) wave.push([100 + 30 * Math.cos(Math.PI * 2 * i / 15), i * 20]);
+  wave.push([0, 300]);
+  assert.equal(wave.length, 18);
+  [wave, wave.slice().reverse()].forEach(pts => {
+    const idx = M.triangulate(pts);
+    assert.equal(idx.length, 16 * 3);
+    assert.ok(near(polyArea(pts, idx), shoelace(pts), 1e-6));
+  });
+});

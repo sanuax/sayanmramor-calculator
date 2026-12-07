@@ -103,6 +103,59 @@
     return [nl.slice(), nr.slice(), down(fr, nr), down(fl, nl)];
   }
 
+  // ---- every shape (2026-12-08): each piece of a shape has four points on the
+  // photo and the same four in the plan (mm), so its own perspective photo <-> plan.
+  // The matrix taking four points onto four others (through the unit square).
+  function quadToQuad(from, to) {
+    const back = invert3(homography(from));
+    if (!back) return null;
+    const there = homography(to);
+    const out = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) out.push(there[r * 3] * back[c] + there[r * 3 + 1] * back[3 + c] + there[r * 3 + 2] * back[6 + c]);
+    }
+    return out;
+  }
+  // Where line ab meets line cd (anywhere along them); null when they (almost) never meet.
+  function lineCross(a, b, c, d) {
+    const rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1];
+    const det = rx * sy - ry * sx;
+    if (Math.abs(det) < 1e-9 * Math.hypot(rx, ry) * Math.hypot(sx, sy) || !det) return null;
+    const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / det;
+    return [a[0] + t * rx, a[1] + t * ry];
+  }
+  // Triangles of a simple polygon (ear clipping), as indices into it; either way round.
+  function triangulate(poly) {
+    const n = poly.length;
+    if (n < 3) return [];
+    let s = 0;
+    for (let i = 0; i < n; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % n]; s += x1 * y2 - x2 * y1; }
+    const turn = s >= 0 ? 1 : -1;
+    const cross = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * turn;
+    const inside = (p, a, b, c) => cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0;
+    const left = poly.map((_, i) => i);
+    const out = [];
+    let guard = n * n;
+    while (left.length > 3 && guard-- > 0) {
+      let cut = false;
+      for (let k = 0; k < left.length; k++) {
+        const ia = left[(k + left.length - 1) % left.length], ib = left[k], ic = left[(k + 1) % left.length];
+        const a = poly[ia], b = poly[ib], c = poly[ic];
+        const turnHere = cross(a, b, c);
+        if (turnHere < 0) continue;
+        if (turnHere > 0 && left.some(j => j !== ia && j !== ib && j !== ic && inside(poly[j], a, b, c))) continue;
+        if (turnHere > 0) out.push(ia, ib, ic);
+        left.splice(k, 1);
+        cut = true;
+        break;
+      }
+      if (!cut) break;
+    }
+    if (left.length === 3) out.push(left[0], left[1], left[2]);
+    else for (let k = 1; k + 1 < left.length; k++) out.push(left[0], left[k], left[k + 1]);   // never for a simple polygon
+    return out;
+  }
+
   const MAX_SIDE = 2048;
   function fitSize(w, h, max = MAX_SIDE) {
     const k = Math.min(1, max / Math.max(w, h));
@@ -172,5 +225,6 @@
     return contactProblem(values.phone, values.email);
   }
 
-  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor, sendFiles, oneAtATime, sendProblem };
+  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor, sendFiles, oneAtATime, sendProblem,
+    quadToQuad, lineCross, triangulate };
 });
