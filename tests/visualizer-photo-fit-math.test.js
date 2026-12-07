@@ -78,3 +78,14 @@ test('typical sizes and the request direction by the product', () => {
   assert.equal(M.directionFor('stoleshnitsa_vannaya'), 'vannaya');
   assert.equal(M.directionFor('podokonnik'), 'podokonniki');
 });
+
+test('the fitting takes the piece from the 3D model: the run and its wings, or typical sizes', () => {
+  const kitchen = { widthM: 0.6, lengthM: 2.8, visualThicknessM: 0.02, wings: [{ widthM: 0.6, lengthM: 1.4, corner: 'left' }] };
+  assert.deepEqual(M.inputFrom(kitchen, 'stoleshnitsa_kuhnya'), {
+    typical: false, thicknessMm: 20, parts: [{ lengthMm: 2800, depthMm: 600 }, { lengthMm: 1400, depthMm: 600 }],
+  });
+  assert.deepEqual(M.inputFrom({ widthM: 0, lengthM: 0, wings: [] }, 'podokonnik'), {
+    typical: true, thicknessMm: 20, parts: [{ lengthMm: 1500, depthMm: 300 }],
+  });
+  assert.equal(M.inputFrom(null, 'stoleshnitsa_vannaya').parts[0].depthMm, 550);
+});

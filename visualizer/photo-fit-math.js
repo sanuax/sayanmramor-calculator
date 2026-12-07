@@ -123,9 +123,25 @@
     podokonnik: { lengthMm: 1500, depthMm: 300, thicknessMm: 20 },
   };
 
+  // The piece as the 3D model has it (geometry-model.js): the main run (widthM is
+  // its depth) and its wings, each a part the client marks on the photo. With no
+  // sizes yet the product's typical ones, and the window says so.
+  const mm = m => Math.round(m * 1000);
+  function inputFrom(model, productKey) {
+    const t = TYPICAL[productKey] || TYPICAL.stoleshnitsa_kuhnya;
+    const thicknessMm = model && model.visualThicknessM > 0 ? mm(model.visualThicknessM) : t.thicknessMm;
+    if (!model || !(model.widthM > 0) || !(model.lengthM > 0)) {
+      return { typical: true, thicknessMm, parts: [{ lengthMm: t.lengthMm, depthMm: t.depthMm }] };
+    }
+    const parts = [{ lengthMm: mm(model.lengthM), depthMm: mm(model.widthM) }];
+    (model.wings || []).forEach(w => { if (w.widthM > 0 && w.lengthM > 0) parts.push({ lengthMm: mm(w.lengthM), depthMm: mm(w.widthM) }); });
+    return { typical: false, thicknessMm, parts: parts.slice(0, MAX_PARTS) };
+  }
+  const MAX_PARTS = 3;
+
   // The site's request directions (js/offer-form.js DIRECTIONS keys).
   const DIRECTION = { stoleshnitsa_kuhnya: 'kuhnya', stoleshnitsa_vannaya: 'vannaya', podokonnik: 'podokonniki' };
   const directionFor = productKey => DIRECTION[productKey] || '';
 
-  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, directionFor };
+  return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor };
 });

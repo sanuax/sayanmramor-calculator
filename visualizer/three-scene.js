@@ -2141,6 +2141,13 @@ function startAr(mode) {
     });
 }
 
-const ThreeScene = { init, update, setView, resetView, showEdge, canShowEdge, setRoom, roomOptions, setDimensions, canShowDimensions, canShowAr, startAr, capture, dispose };
+// «Примерить на фото» (photo-fit.js, loaded on the tap): the product as the
+// 3D has it -- its key, its model (sizes, wings) and its stone's material.
+function photoFitInput() {
+  const materials = productGroup && productGroup.userData.materials;
+  return { productKey: lastProductKey, model: lastModel, material: materials ? materials.descriptor : null };
+}
+
+const ThreeScene = { init, update, setView, resetView, showEdge, canShowEdge, setRoom, roomOptions, setDimensions, canShowDimensions, canShowAr, startAr, photoFitInput, capture, dispose };
 window.ThreeScene = ThreeScene;
 export default ThreeScene;
