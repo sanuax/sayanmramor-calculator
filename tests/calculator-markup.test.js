@@ -1055,6 +1055,23 @@ test('«Сцена» on a phone: the page never zooms and never moves sideways',
   assert.match(html, /\['gesturestart', 'gesturechange'\]\.forEach\(type => document\.addEventListener\(type, e => e\.preventDefault\(\), \{ passive: false \}\)\);/, 'iOS pinches whatever the viewport says');
 });
 
+test('«Сцена» price card: on a low screen with «Из чего цена» open the card scrolls, the price is not squeezed under the area line', () => {
+  assert.match(sceneRule('body.scene .configurator-columns .scene-cost > *'), /flex-shrink: 0;/);
+});
+
+test('«Сцена» on an iPhone: a long touch on the 3D does not select the page like text; fields still do', () => {
+  assert.match(sceneRule('body.scene'), /-webkit-user-select: none; user-select: none; -webkit-touch-callout: none;/);
+  assert.match(sceneRule('body.scene input, body.scene textarea'), /-webkit-user-select: text; user-select: text;/);
+});
+
+test('«Сцена» phone sheet: the whole head drags it (handle, step count, strip), not only the thin handle; a tap on the strip still opens a step', () => {
+  const drag = html.slice(html.indexOf('(function sceneSheetDrag() {'), html.indexOf("sceneSheetEl.addEventListener('transitionend'"));
+  assert.match(drag, /\[grab, document\.getElementById\('sceneRail'\)\]\.forEach\(zone => \{/);
+  assert.match(drag, /if \(!dragging && Math\.abs\(e\.clientY - startY\) < 6\) return;/, 'a drag starts only after a real pull');
+  assert.match(drag, /justDragged/, 'the click after a drag does not open a step');
+  assert.match(html, /\n    body\.scene \.scene-rail-wrap \{ touch-action: none; \}/);
+});
+
 test('«Сцена»: a new price fades in softly; the same price and the calm-motion setting do not move', () => {
   const fn = sceneFn('setPriceValue');
   assert.match(fn, /const changed = !priceOut\.classList\.contains\('placeholder'\) && priceOut\.textContent !== text;/);

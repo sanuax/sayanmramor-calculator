@@ -1512,10 +1512,16 @@
     /* Safari on an iPhone colours the strips under the clock and round the
        address bar from this colour; a gradient alone leaves them white. */
     background-color: #0c0f0d;
+    /* A long touch on the 3D selected the whole page like text on an iPhone
+       (2026-12-09, the owner); fields stay selectable (below). */
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     color: var(--ink);
     padding-bottom: 0;
     height: 100dvh;
     overflow: hidden;
+  }
+  body.scene input, body.scene textarea {
+    -webkit-user-select: text; user-select: text;
   }
   html:has(> body.scene) {
     background-color: #0c0f0d;
@@ -1709,6 +1715,11 @@
   body.scene .configurator-columns .scene-cost {
     position: fixed; z-index: 10; top: var(--scene-top); left: 18px; width: 300px; max-height: calc(100dvh - var(--scene-top) - 110px); overflow: auto;
     display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 18px 20px 16px; border-radius: 22px;
+  }
+  /* Too tall for the screen (a low window, «Из чего цена» open): the card
+     scrolls; its rows never shrink (the price went to 0 px under the area line). */
+  body.scene .configurator-columns .scene-cost > * {
+    flex-shrink: 0;
   }
   body.scene .configurator-columns.is-result .scene-cost { display: none; }
   body.scene .scene-cost .result-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
@@ -2045,6 +2056,7 @@
     }
     body.scene .configurator-main.scene-panel.is-settling { transition: top 320ms var(--scene-drawer); }
     .scene-sheet-grab { display: grid; place-items: center; flex: none; height: 26px; touch-action: none; cursor: grab; }
+    body.scene .scene-rail-wrap { touch-action: none; }
     .scene-sheet-grab span { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
     .scene-rail-wrap { padding: 2px 18px 0; }
     body.scene .scene-next-to { display: none; }
@@ -5506,38 +5518,54 @@
     placeSceneSheet(sceneSheetTops()[sceneSheet.height], true);
   }
   (function sceneSheetDrag() {
+    // The whole head drags (2026-12-09, the owner: the thin handle alone often
+    // missed the finger): the handle and the step strip under it. The drag starts
+    // after a 6 px pull, so a tap on the strip still opens its step, and the click
+    // that ends a drag is swallowed.
     const grab = document.getElementById('sceneSheetGrab');
-    let pointer = null, startY = 0, startTop = 0, samples = [];
-    grab.addEventListener('pointerdown', e => {
-      if (!scenePhone.matches || pointer !== null) return;
-      pointer = e.pointerId;
-      grab.setPointerCapture(pointer);
-      startY = e.clientY;
-      startTop = sceneSheetEl.getBoundingClientRect().top;
-      samples = [{ y: e.clientY, t: e.timeStamp }];
-      sceneSheet.dragging = true;
+    let pointer = null, dragging = false, justDragged = false, startY = 0, startTop = 0, samples = [];
+    [grab, document.getElementById('sceneRail')].forEach(zone => {
+      zone.addEventListener('pointerdown', e => {
+        if (!scenePhone.matches || pointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        pointer = e.pointerId;
+        dragging = false;
+        startY = e.clientY;
+        startTop = sceneSheetEl.getBoundingClientRect().top;
+        samples = [{ y: e.clientY, t: e.timeStamp }];
+      });
+      zone.addEventListener('pointermove', e => {
+        if (e.pointerId !== pointer) return;
+        if (!dragging && Math.abs(e.clientY - startY) < 6) return;
+        if (!dragging) {
+          dragging = true;
+          sceneSheet.dragging = true;
+          zone.setPointerCapture(pointer);
+        }
+        const { low, high } = sceneSheetTops();
+        let top = startTop + e.clientY - startY;
+        // past the ends: friction, not a wall
+        if (top < high) top = high - Math.sqrt(high - top) * 3;
+        if (top > low) top = low + Math.sqrt(top - low) * 3;
+        placeSceneSheet(Math.round(top), false);
+        samples.push({ y: e.clientY, t: e.timeStamp });
+        if (samples.length > 5) samples.shift();
+      });
+      const release = e => {
+        if (e.pointerId !== pointer) return;
+        pointer = null;
+        if (!dragging) return;
+        dragging = false;
+        justDragged = true;
+        setTimeout(() => { justDragged = false; }, 0);
+        sceneSheet.dragging = false;
+        const first = samples[0], last = samples[samples.length - 1];
+        const velocity = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+        setSceneSheet(SceneSheet.snap({ y: sceneSheetEl.getBoundingClientRect().top, velocity, ...sceneSheetTops() }));
+      };
+      zone.addEventListener('pointerup', release);
+      zone.addEventListener('pointercancel', release);
+      zone.addEventListener('click', e => { if (justDragged) { e.preventDefault(); e.stopPropagation(); } }, true);
     });
-    grab.addEventListener('pointermove', e => {
-      if (e.pointerId !== pointer) return;
-      const { low, high } = sceneSheetTops();
-      let top = startTop + e.clientY - startY;
-      // past the ends: friction, not a wall
-      if (top < high) top = high - Math.sqrt(high - top) * 3;
-      if (top > low) top = low + Math.sqrt(top - low) * 3;
-      placeSceneSheet(Math.round(top), false);
-      samples.push({ y: e.clientY, t: e.timeStamp });
-      if (samples.length > 5) samples.shift();
-    });
-    const release = e => {
-      if (e.pointerId !== pointer) return;
-      pointer = null;
-      sceneSheet.dragging = false;
-      const first = samples[0], last = samples[samples.length - 1];
-      const velocity = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
-      setSceneSheet(SceneSheet.snap({ y: sceneSheetEl.getBoundingClientRect().top, velocity, ...sceneSheetTops() }));
-    };
-    grab.addEventListener('pointerup', release);
-    grab.addEventListener('pointercancel', release);
   })();
   sceneSheetEl.addEventListener('transitionend', e => {
     if (e.target === sceneSheetEl && e.propertyName === 'top') { sceneSheetEl.classList.remove('is-settling'); updateSceneInsets(); }
