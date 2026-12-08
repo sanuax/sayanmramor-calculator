@@ -1598,8 +1598,14 @@ function currentDirection() {
 }
 
 // Where the camera goes to show the whole product from `direction`.
-function fitView(direction) {
-  const fit = window.CameraFraming.fitCamera({ bounds: lastBounds, direction, fovDeg: FOV_DEG, aspect: camera.aspect, padding: framePadding });
+// «Сцена»: with focus insets the product is fitted into the free part of the
+// canvas (its aspect and a field of view narrowed to its height); the view
+// offset (applyFocus) moves the picture there. `whole`: the whole canvas
+// (the passport picture).
+function fitView(direction, whole) {
+  const f = whole ? null : focusShape;
+  const fovDeg = f ? (2 * Math.atan(Math.tan((FOV_DEG * Math.PI) / 360) * f.heightFraction) * 180) / Math.PI : FOV_DEG;
+  const fit = window.CameraFraming.fitCamera({ bounds: lastBounds, direction, fovDeg, aspect: f ? f.aspect : camera.aspect, padding: framePadding });
   return {
     target: fit.target, position: fit.position,
     near: Math.max(0.01, fit.distance / 100), far: fit.distance * 40,
@@ -1808,7 +1814,7 @@ function init(canvasEl) {
   // the global it already attaches to `window`.
   cameraPresetTracker = window.CameraPresetTracker.createCameraPresetTracker();
   renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));   // resize() then keeps the full-screen canvas within its points budget
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
@@ -1866,13 +1872,37 @@ function init(canvasEl) {
   animate();
 }
 
+// «Сцена» (2026-12-08): how much of each canvas edge the glass panels cover
+// (css px). Zero everywhere: no view offset, the frame as before.
+let focusInsets = null;
+let focusShape = null;   // CameraFraming.focusFrame(...) or null
+
+function applyFocus(width, height) {
+  const i = focusInsets;
+  const any = i && ((i.top || 0) + (i.right || 0) + (i.bottom || 0) + (i.left || 0)) > 0;
+  focusShape = any ? window.CameraFraming.focusFrame({ width, height, insets: i }) : null;
+  if (focusShape) camera.setViewOffset(width, height, focusShape.offsetX, focusShape.offsetY, width, height);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+
+function setFocusInsets(insets) {
+  const next = insets ? { top: insets.top || 0, right: insets.right || 0, bottom: insets.bottom || 0, left: insets.left || 0 } : null;
+  if (JSON.stringify(next) === JSON.stringify(focusInsets)) return;
+  focusInsets = next;
+  if (!renderer || !camera) return;
+  userAdjusted = false;   // a new free area: show the whole product in it
+  resize();
+}
+
 function resize() {
   if (!renderer || !currentCanvas.parentElement) return;
   const { clientWidth, clientHeight } = currentCanvas.parentElement;
   if (clientWidth === 0 || clientHeight === 0) return;
+  renderer.setPixelRatio(window.CameraFraming.canvasPixelRatio({ dpr: window.devicePixelRatio || 1, width: clientWidth, height: clientHeight }));
   renderer.setSize(clientWidth, clientHeight, false);
   camera.aspect = clientWidth / clientHeight;
-  camera.updateProjectionMatrix();
+  applyFocus(clientWidth, clientHeight);
   // A new canvas shape (Result layout, rotating a phone) changes what fits:
   // reframe, unless the client is currently looking around by hand.
   if (hasModel && !userAdjusted) frame(viewDirection(), !!cameraMove);
@@ -2037,7 +2067,8 @@ function capture(presetName, { width, height }) {
     renderer.setPixelRatio(1);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    placeCamera(fitView(preset.direction));
+    camera.clearViewOffset();
+    placeCamera(fitView(preset.direction, true));
     renderer.render(scene, camera);
     url = renderer.domElement.toDataURL('image/jpeg', 0.9);
   } finally {
@@ -2058,7 +2089,7 @@ function restoreView(saved, size) {
   controls.target.copy(saved.target);
   controls.minDistance = saved.minDistance;
   controls.maxDistance = saved.maxDistance;
-  camera.updateProjectionMatrix();
+  applyFocus(size.x, size.y);
   controls.update();
   renderer.render(scene, camera);
 }
@@ -2148,6 +2179,6 @@ function photoFitInput() {
   return { productKey: lastProductKey, model: lastModel, material: materials ? materials.descriptor : null };
 }
 
-const ThreeScene = { init, update, setView, resetView, showEdge, canShowEdge, setRoom, roomOptions, setDimensions, canShowDimensions, canShowAr, startAr, photoFitInput, capture, dispose };
+const ThreeScene = { init, update, setFocusInsets, setView, resetView, showEdge, canShowEdge, setRoom, roomOptions, setDimensions, canShowDimensions, canShowAr, startAr, photoFitInput, capture, dispose };
 window.ThreeScene = ThreeScene;
 export default ThreeScene;

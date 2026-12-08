@@ -838,7 +838,7 @@ test('«Подгиб камнем» on steps and stairs: a stone strip under the
 // three-scene.js is an ES module (it imports three), so it is read as text here.
 test('ThreeScene exports capture() for the passport, and taking a shot never counts as the client looking around', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'visualizer', 'three-scene.js'), 'utf8');
-  assert.match(src, /const ThreeScene = \{ init, update, setView, resetView, showEdge, canShowEdge, setRoom, roomOptions, setDimensions, canShowDimensions, canShowAr, startAr, photoFitInput, capture, dispose \};/);
+  assert.match(src, /const ThreeScene = \{ init, update, setFocusInsets, setView, resetView, showEdge, canShowEdge, setRoom, roomOptions, setDimensions, canShowDimensions, canShowAr, startAr, photoFitInput, capture, dispose \};/);
   const start = src.indexOf('function capture(');
   assert.ok(start > 0, 'function capture');
   const body = src.slice(start, src.indexOf('\n}\n', start));
@@ -1014,4 +1014,48 @@ test('steps and stairs: the edge is the one front edge of each tread -- the prof
       if (expectedM) assert.ok(Math.abs(priced - expectedM) < 1e-3, key + ': 4 steps x 1.2 m');
     });
   });
+});
+
+// «Сцена» (2026-12-08): the 3D fills the whole screen under glass panels, so
+// the product is framed into the free part of the canvas, not its centre.
+test('focusFrame: no insets keep the whole canvas', () => {
+  const f = CameraFraming.focusFrame({ width: 1440, height: 900, insets: {} });
+  assert.deepEqual(f, { aspect: 1.6, offsetX: 0, offsetY: 0, heightFraction: 1 });
+});
+
+test('focusFrame: the desktop step panel on the right and the dock below', () => {
+  const f = CameraFraming.focusFrame({ width: 1440, height: 900, insets: { right: 440, bottom: 96 } });
+  assert.equal(f.aspect, 1000 / 804);
+  assert.equal(f.offsetX, 220);
+  assert.equal(f.offsetY, 48);
+  assert.equal(f.heightFraction, 804 / 900);
+});
+
+test('focusFrame: the phone sheet below and the chip on top', () => {
+  const f = CameraFraming.focusFrame({ width: 390, height: 844, insets: { top: 64, bottom: 514 } });
+  assert.equal(f.aspect, 390 / 266);
+  assert.equal(f.offsetX, 0);
+  assert.equal(f.offsetY, 225);
+  assert.equal(f.heightFraction, 266 / 844);
+});
+
+test('focusFrame: insets larger than the canvas leave a sane frame', () => {
+  const f = CameraFraming.focusFrame({ width: 400, height: 300, insets: { right: 500, bottom: 400 } });
+  assert.ok(f.aspect > 0 && Number.isFinite(f.aspect));
+  assert.ok(f.heightFraction > 0 && f.heightFraction <= 1);
+});
+
+test('canvasPixelRatio: at most ~3.2 million points, never above 2, never below 1', () => {
+  assert.ok(Math.abs(CameraFraming.canvasPixelRatio({ dpr: 2, width: 1440, height: 900 }) - 1.571) < 0.001);
+  assert.equal(CameraFraming.canvasPixelRatio({ dpr: 3, width: 390, height: 844 }), 2);
+  assert.equal(CameraFraming.canvasPixelRatio({ dpr: 1, width: 3840, height: 2160 }), 1);
+  assert.equal(CameraFraming.canvasPixelRatio({ dpr: 1.5, width: 480, height: 360 }), 1.5);
+});
+
+test('three-scene: setFocusInsets is exported and shifts the camera with a view offset', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'visualizer', 'three-scene.js'), 'utf8');
+  assert.match(src, /const ThreeScene = \{[^}]*\bsetFocusInsets\b/);
+  assert.match(src, /setViewOffset\(/);
+  assert.match(src, /clearViewOffset\(\)/);
+  assert.match(src, /canvasPixelRatio\(/);
 });

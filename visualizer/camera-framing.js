@@ -154,5 +154,30 @@
     return { target, position, distance: Math.hypot(position[0] - tx, position[1] - slab.y1, position[2] - tz) };
   }
 
-  return { fitCamera, cornersInView, boundsCorners, boundsCenter, boundsChanged, decideCameraAction, edgeCloseup };
+  // «Сцена» (2026-12-08): the canvas fills the screen and glass panels cover
+  // its edges. `insets` (css px) say how much of each edge is covered; the
+  // product is fitted into the free rectangle: `aspect` and `heightFraction`
+  // (its share of the canvas height, to narrow the vertical field of view)
+  // for fitCamera, and offsetX/offsetY for camera.setViewOffset(width,
+  // height, offsetX, offsetY, width, height), which moves the picture's
+  // centre to the free rectangle's centre. No insets: the whole canvas.
+  function focusFrame({ width, height, insets }) {
+    const i = insets || {};
+    const n = v => Math.max(0, Number(v) || 0);
+    const top = n(i.top), right = n(i.right), bottom = n(i.bottom), left = n(i.left);
+    const freeW = Math.max(width * 0.2, width - left - right);
+    const freeH = Math.max(height * 0.2, height - top - bottom);
+    const fx = Math.min(left, width - freeW) + freeW / 2;
+    const fy = Math.min(top, height - freeH) + freeH / 2;
+    return { aspect: freeW / freeH, offsetX: width / 2 - fx, offsetY: height / 2 - fy, heightFraction: freeH / height };
+  }
+
+  // The full-screen canvas draws at most ~3.2 million points: the device's
+  // pixel ratio, never above 2 (as before), never below 1.
+  function canvasPixelRatio({ dpr, width, height }) {
+    const budget = Math.sqrt(3.2e6 / Math.max(1, width * height));
+    return Math.max(1, Math.min(dpr || 1, 2, budget));
+  }
+
+  return { fitCamera, cornersInView, boundsCorners, boundsCenter, boundsChanged, decideCameraAction, edgeCloseup, focusFrame, canvasPixelRatio };
 });
