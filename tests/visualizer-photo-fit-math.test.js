@@ -358,3 +358,47 @@ test('the look of every wall, floor and panno type, as the 3D has it', () => {
   });
   assert.equal(M.shapeFor('stoleshnitsa_kuhnya', kitchen()).look, null);
 });
+
+// ---- the kitchen's extra parts (2026-12-08, stage 3): a button only for what the order has
+const withExtras = extra => Object.assign(kitchen(), { island: null, barCounter: null, backsplash: null, wallPanel: null }, extra);
+
+test('no extra parts in the order: no extra buttons', () => {
+  assert.deepEqual(M.extrasFor(withExtras({})), []);
+  assert.deepEqual(M.extrasFor(null), []);
+});
+
+test('the extra parts of the order, their labels and sizes as the model has them', () => {
+  const list = M.extrasFor(withExtras({
+    island: { widthM: 0.9, lengthM: 1.8, variant: 'standard' },
+    barCounter: { widthM: 0.4, lengthM: 1.2, runM: 1.2, depthM: 0.4 },
+    backsplash: { heightM: 0.6, lengthM: 3 },
+    wallPanel: { heightM: 1.2, lengthM: 2.4 },
+  }));
+  assert.deepEqual(list.map(e => [e.key, e.label]), [['island', '+ остров'], ['barCounter', '+ барная стойка'], ['backsplash', '+ фартук'], ['wallPanel', '+ стеновая панель']]);
+  const size = e => { const p = e.shape.parts[0].plan; return [p[1][0], p[2][1]]; };
+  assert.deepEqual(list.map(size), [[1800, 900], [1200, 400], [3000, 600], [2400, 1200]]);
+  list.forEach(e => assert.equal(e.shape.points.length, 4, e.key));
+  // a countertop has its edge; a backsplash and a wall panel stand on the wall, no edge
+  const bands = e => M.piecesFor(e.shape, M.initialPoints(e.shape, 1600, 1200)).filter(p => p.band).length;
+  assert.deepEqual(list.map(bands), [1, 1, 0, 0]);
+});
+
+test('a figured island is drawn as its rectangle: the model gives no outline', () => {
+  const [e] = M.extrasFor(withExtras({ island: { widthM: 1, lengthM: 2, variant: 'figured' } }));
+  assert.equal(e.shape.kind, 'island');
+  assert.equal(e.shape.points.length, 4);
+});
+
+test('an extra part starts beside the main one: a backsplash on its back edge, an island in front, a bar at its side', () => {
+  const main = M.shapeFor('stoleshnitsa_kuhnya', kitchen());
+  const mp = M.initialPoints(main, 1600, 1200);
+  const list = M.extrasFor(withExtras({ island: { widthM: 0.9, lengthM: 1.8 }, barCounter: { runM: 1.2, depthM: 0.4, widthM: 0.4, lengthM: 1.2 }, backsplash: { heightM: 0.6, lengthM: 3 } }));
+  const at = {};
+  list.forEach(e => { at[e.key] = M.extraPoints(e, mp, 1600, 1200); });
+  Object.values(at).forEach(p => Object.values(p).forEach(([x, y]) => assert.ok(Number.isFinite(x) && Number.isFinite(y))));
+  const back = Math.min(mp.w0[1], mp.w1[1]), front = Math.max(mp.f0[1], mp.f1[1]);
+  assert.ok(Math.abs(Math.max(at.backsplash.f0[1], at.backsplash.f1[1]) - back) < 1, 'the backsplash stands on the back edge');
+  assert.ok(at.backsplash.w0[1] < back);
+  assert.ok(Math.min(at.island.w0[1], at.island.w1[1]) > front, 'the island in front of the run');
+  assert.ok(Math.min(at.barCounter.w0[0], at.barCounter.f0[0]) > Math.max(mp.w1[0], mp.f1[0]) - 1, 'the bar past the run end');
+});

@@ -690,6 +690,16 @@ test('the renderer lays the type chosen: joints by the module, border, medallion
   assert.match(win, /renderer\.setLook\(shape\.look\)/);
 });
 
+test('the extra parts: a button for each one the order has, its own points, a second tap takes it away', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  assert.match(src, /PF\.extrasFor\(input\.model\)/);
+  assert.match(src, /PF\.extraPoints\(/);
+  assert.match(src, /delete active\[/);
+  assert.match(src, /Части из заказа/);
+  assert.match(src, /class: 'pfit-extras', hidden: true/);
+  assert.match(src, /'data-point': tag \? tag \+ ':' \+ p\.id : p\.id/);
+});
+
 test('the fitting window says where the photo goes, and lets it go on closing', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
   assert.match(src, /Фото обрабатывается на вашем устройстве и никуда не загружается\. Лучше снимать без людей в кадре\./);

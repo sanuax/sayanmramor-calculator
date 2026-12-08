@@ -42,6 +42,7 @@ const TEXT = {
   brush: 'Кисть',
   undo: 'Отменить',
   compare: 'До / После',
+  extrasToggle: 'Части из заказа',
   save: 'Сохранить картинку',
   send: 'Отправить мастерам',
   loading: 'Готовлю камень...',
@@ -85,7 +86,8 @@ const STYLE = `
 .pfit-hint { min-height: 20px; margin: 0; padding: 6px 14px 0; font-size: 13px; color: var(--dark-text-muted, #a3a89f); }
 .pfit-hint.bad { color: #e8a07a; }
 .pfit-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--dark-border, #343b36); }
-.pfit-bar[hidden], .pfit-pick[hidden], .pfit-hint[hidden] { display: none; }
+.pfit-bar[hidden], .pfit-pick[hidden], .pfit-hint[hidden], .pfit-extras[hidden] { display: none; }
+.pfit-extras { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 14px 0; }
 .pfit-btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--dark-border, #343b36); border-radius: 6px; background: var(--dark-bg-2, #262c28); }
 .pfit-btn[aria-pressed="true"] { border-color: var(--dark-accent, #7fa698); box-shadow: inset 0 0 0 1px var(--dark-accent, #7fa698); }
 .pfit-btn:disabled { opacity: .5; cursor: default; }
@@ -143,6 +145,8 @@ export function openPhotoFit(opts) {
   // the shape by the configurator's sizes: its points, its parts (photo-fit-math.js)
   const shape = PF.shapeFor(input.productKey, input.model);
   // the diamonds: an arc's middle (a radius bay), a radius wall's top and bottom middles
+  // the order's extra parts (an island, a bar counter, a backsplash, a wall panel): a button each
+  const extras = PF.extrasFor(input.model);
   const midIds = new Set();
   shape.parts.forEach(p => { if (p.curve) [p.curve.mid, p.curve.top, p.curve.bottom].forEach(id => { if (id) midIds.add(id); }); });
   const material = input.material;
@@ -169,15 +173,24 @@ export function openPhotoFit(opts) {
   const size = el('label', { class: 'pfit-size', hidden: true }, [TEXT.brush, sizeInput]);
   const undoBtn = el('button', { type: 'button', class: 'pfit-btn', text: TEXT.undo, hidden: true });
   const compareBtn = el('button', { type: 'button', class: 'pfit-btn', text: TEXT.compare });
+  const extraBtns = extras.map(e => el('button', { type: 'button', class: 'pfit-btn', 'aria-pressed': 'false', text: e.label }));
+  // the parts' buttons sit in their own row, opened by one button: on a phone four more
+  // buttons in the bar would take the photo's room
+  const extrasRow = el('div', { class: 'pfit-extras', hidden: true }, extraBtns);
+  const extrasBtn = extras.length ? el('button', { type: 'button', class: 'pfit-btn', 'aria-expanded': 'false', text: TEXT.extrasToggle }) : null;
+  if (extrasBtn) extrasBtn.addEventListener('click', () => {
+    extrasRow.hidden = !extrasRow.hidden;
+    extrasBtn.setAttribute('aria-expanded', String(!extrasRow.hidden));
+  });
   const againInput = el('input', { type: 'file', accept: 'image/*' });
   const againLabel = el('label', { class: 'pfit-file pfit-btn' }, [TEXT.pickAgain, againInput]);
   const saveBtn = el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.save });
   const sendBtn = opts.send ? el('button', { type: 'button', class: 'pfit-btn pfit-main', text: TEXT.send }) : null;
   const bar = el('div', { class: 'pfit-bar', hidden: true }, [
     modeBtn('corners', TEXT.modeCorners), modeBtn('restore', TEXT.modeRestore), modeBtn('erase', TEXT.modeErase),
-    size, undoBtn, compareBtn, againLabel, el('span', { class: 'pfit-spacer' }), saveBtn,
+    size, undoBtn, compareBtn, ...(extrasBtn ? [extrasBtn] : []), againLabel, el('span', { class: 'pfit-spacer' }), saveBtn,
   ].concat(sendBtn ? [sendBtn] : []));
-  const root = el('div', { class: 'pfit', role: 'dialog', 'aria-modal': 'true', 'aria-label': TEXT.title }, [head, stage, hint, bar]);
+  const root = el('div', { class: 'pfit', role: 'dialog', 'aria-modal': 'true', 'aria-label': TEXT.title }, [head, stage, hint, extrasRow, bar]);
   const loupe = el('canvas', { class: 'pfit-loupe', width: '120', height: '120', hidden: true });
 
   document.head.append(style);
@@ -192,6 +205,7 @@ export function openPhotoFit(opts) {
   let stoneImage = null;
   let pts = null;             // the shape's points on the photo: id -> [x, y]
   let bandK = 1;              // the edge's height against its thickness
+  let active = {};            // the extra parts on the photo: key -> their points
   let mask = null;            // canvas: alpha 1 = the photo shows through
   let strokes = [];           // { erase, width, points } -- redrawn on undo
   let mode = 'corners';
@@ -204,10 +218,13 @@ export function openPhotoFit(opts) {
 
   // ---- drawing ---------------------------------------------------------------
   let pieces = [];
+  // the main shape and the extra parts on the photo; tag '' for the main one
+  const layers = () => [{ tag: '', shape, pts }].concat(extras.filter(e => active[e.key]).map(e => ({ tag: e.key, shape: e.shape, pts: active[e.key] })));
   function draw() {
     frame = 0;
     if (!renderer || closed || !pts) return;
-    pieces = PF.piecesFor(shape, pts, { bandK });
+    pieces = [];
+    layers().forEach((l, li) => PF.piecesFor(l.shape, l.pts, { bandK }).forEach(pc => pieces.push(Object.assign(pc, { part: li * 100 + pc.part }))));
     renderer.setPieces(pieces);
     renderer.setShowStone(showStone);
     renderer.render();
@@ -243,31 +260,33 @@ export function openPhotoFit(opts) {
     svg.replaceChildren();
     if (mode !== 'corners' || !showStone || !pts) return;
     const r = 9 / scale(), hit = 24 / scale();
-    const problems = PF.shapeProblems(shape, pts);
+    const all = layers();
+    const each = all.map(l => PF.shapeProblems(l.shape, l.pts));
+    const problems = { crossed: [].concat(...each.map(e => e.crossed)), mismatch: each.some(e => e.mismatch) };
     const line = q => q.map(c => c.join(',')).join(' ');
     pieces.forEach(pc => {
       svg.append(svgEl('polygon', { class: pc.band ? 'pfit-band' : 'pfit-line', points: line(pc.poly) }));
     });
     // a part the points do not make: its four corners, in the warning colour
-    problems.crossed.forEach(i => {
-      const corners = shape.parts[i].corners.map(c => (typeof c === 'string' ? pts[c] : null));
+    all.forEach((l, li) => each[li].crossed.forEach(i => {
+      const corners = l.shape.parts[i].corners.map(c => (typeof c === 'string' ? l.pts[c] : null));
       if (corners.every(Boolean)) svg.append(svgEl('polygon', { class: 'pfit-line bad', points: line(corners) }));
-    });
+    }));
     pieces.filter(pc => pc.seam && !pc.band).forEach(pc => {
       // the seam is the part's side x = 0: from its corner at the wall to its inner corner
       svg.append(svgEl('line', { class: 'pfit-seam', x1: pc.photo[0][0], y1: pc.photo[0][1], x2: pc.photo[3][0], y2: pc.photo[3][1] }));
     });
-    shape.points.forEach(p => {
-      const [x, y] = pts[p.id];
-      if (midIds.has(p.id)) {
+    all.forEach(({ tag, shape: sh, pts: at }) => sh.points.forEach(p => {
+      const [x, y] = at[p.id];
+      if (!tag && midIds.has(p.id)) {
         const d = r * 1.3;
         svg.append(svgEl('polygon', { class: 'pfit-dot', points: `${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}` }));
       } else svg.append(svgEl('circle', { class: 'pfit-dot', cx: x, cy: y, r }));
-    });
-    shape.points.forEach(p => {
-      const [x, y] = pts[p.id];
-      svg.append(svgEl('circle', { class: 'pfit-hit', cx: x, cy: y, r: hit, 'data-point': p.id }));
-    });
+    }));
+    all.forEach(({ tag, shape: sh, pts: at }) => sh.points.forEach(p => {
+      const [x, y] = at[p.id];
+      svg.append(svgEl('circle', { class: 'pfit-hit', cx: x, cy: y, r: hit, 'data-point': tag ? tag + ':' + p.id : p.id }));
+    }));
     const band = bandHandle(bandK);
     if (band) {
       const [mx, my] = band.bottom, s = 7 / scale();
@@ -406,7 +425,8 @@ export function openPhotoFit(opts) {
     if (drag.point) {
       // past the photo's edge too (a piece that does not fit in the frame), within reason
       const lim = (v, m) => Math.min(3 * m, Math.max(-2 * m, v));
-      pts[drag.point] = [lim(at[0], photo.w), lim(at[1], photo.h)];
+      const [tag, id] = drag.point.includes(':') ? drag.point.split(':') : ['', drag.point];
+      (tag ? active[tag] : pts)[id] = [lim(at[0], photo.w), lim(at[1], photo.h)];
       redraw();
       showLoupe(e.clientX, e.clientY, at);
     } else if (drag.band) {
@@ -450,6 +470,20 @@ export function openPhotoFit(opts) {
   }
   Object.entries(modeBtns).forEach(([m, b]) => b.addEventListener('click', () => setMode(m)));
   undoBtn.addEventListener('click', () => { strokes.pop(); repaintMask(); });
+  // an extra part: on with its points beside the main shape, a second tap takes it away
+  extras.forEach((e, i) => extraBtns[i].addEventListener('click', () => {
+    if (!pts) return;
+    if (active[e.key]) delete active[e.key];
+    else {
+      // a backsplash and a wall panel: the second one stands on top of the first
+      const under = Object.assign({}, pts);
+      extras.forEach(o => { if (o.shape.view === 'front' && e.shape.view === 'front' && active[o.key]) Object.entries(active[o.key]).forEach(([id, q]) => { under[o.key + ':' + id] = q; }); });
+      active[e.key] = PF.extraPoints(e, under, photo.w, photo.h);
+    }
+    extraBtns[i].setAttribute('aria-pressed', String(!!active[e.key]));
+    setMode('corners');
+    redraw();
+  }));
   const compare = on => { showStone = !on; compareBtn.setAttribute('aria-pressed', String(on)); redraw(); };
   compareBtn.addEventListener('pointerdown', () => compare(true));
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => compareBtn.addEventListener(t, () => compare(false)));
@@ -518,6 +552,8 @@ export function openPhotoFit(opts) {
       form.hidden = false;
       bar.hidden = true;
       hint.hidden = true;
+      extrasRow.hidden = true;
+      if (extrasBtn) extrasBtn.setAttribute('aria-expanded', 'false');
       ready().catch(() => {});
       phoneInput.focus();
     });
@@ -558,7 +594,7 @@ export function openPhotoFit(opts) {
             if (!ok) { say(h.failed || TEXT.sendFailed, true); return; }
             // it went: the photo leaves this page, the window says so
             letGo();
-            [form, view, pick, bar, hint].forEach(n => { n.hidden = true; });
+            [form, view, pick, bar, hint, extrasRow].forEach(n => { n.hidden = true; });
             hideSend = null;
             done.hidden = false;
             xBtn.focus();
@@ -592,6 +628,8 @@ export function openPhotoFit(opts) {
       svg.setAttribute('viewBox', `0 0 ${photo.w} ${photo.h}`);
       pts = PF.initialPoints(shape, photo.w, photo.h);
       bandK = 1;
+      active = {};
+      extraBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
       zoom = 1; tx = ty = 0;
       pick.hidden = true;
       view.hidden = false;
@@ -619,6 +657,7 @@ export function openPhotoFit(opts) {
     mask = null;
     strokes = [];
     pts = null;
+    active = {};
     pieces = [];
     photo = null;
     stoneImage = null;

@@ -448,6 +448,52 @@
     return out;
   }
 
+  // ---- the kitchen's extra parts (stage 3): an island, a bar counter, a backsplash, a
+  // wall panel -- each its own four points, its sizes from the order (attachment-geometry.js),
+  // a button in the window only for what the order has. A figured island is drawn as its
+  // rectangle: the model gives its sizes, not its outline.
+  const EXTRAS = [
+    { key: 'island', label: '+ остров', size: e => [e.lengthM, e.widthM], wall: false },
+    { key: 'barCounter', label: '+ барная стойка', size: e => [e.runM || Math.max(e.widthM, e.lengthM), e.depthM || Math.min(e.widthM, e.lengthM)], wall: false },
+    { key: 'backsplash', label: '+ фартук', size: e => [e.lengthM, e.heightM], wall: true },
+    { key: 'wallPanel', label: '+ стеновая панель', size: e => [e.lengthM, e.heightM], wall: true },
+  ];
+  function extrasFor(model) {
+    if (!model) return [];
+    const T = model.visualThicknessM > 0 ? mm(model.visualThicknessM) : 20;
+    return EXTRAS.filter(x => model[x.key]).map(x => {
+      const [L, W] = x.size(model[x.key]).map(mm);
+      if (!(L > 0) || !(W > 0)) return null;
+      const shape = Object.assign(straightShape(L, W), { kind: x.key === 'barCounter' ? 'bar' : x.key, typical: false, note: '', thicknessMm: T, look: null });
+      if (x.wall) { shape.view = 'front'; shape.parts[0].front = []; }
+      return { key: x.key, label: x.label, shape };
+    }).filter(Boolean);
+  }
+  // Where an extra part's points start: beside the main shape's points (mainPts) --
+  // a backsplash or a wall panel standing on its back edge, as wide as it; an island in
+  // front of it; a bar counter past its end. The client then moves them.
+  function extraPoints(extra, mainPts, w, h) {
+    const main = Object.values(mainPts);
+    const xs = main.map(p => p[0]), ys = main.map(p => p[1]);
+    const [x0, x1, back, front] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const start = initialPoints(extra.shape, w, h);
+    const box = pts => { const v = Object.values(pts); return [Math.min(...v.map(p => p[0])), Math.max(...v.map(p => p[0])), Math.min(...v.map(p => p[1])), Math.max(...v.map(p => p[1]))]; };
+    const move = (pts, k, dx, dy, cx, cy) => {
+      const out = {};
+      Object.entries(pts).forEach(([id, [x, y]]) => { out[id] = [cx + (x - cx) * k + dx, cy + (y - cy) * k + dy]; });
+      return out;
+    };
+    const [bx0, bx1, by0, by1] = box(start);
+    if (extra.shape.view === 'front') {
+      const k = (x1 - x0) / (bx1 - bx0);
+      return move(start, k, (x0 + x1) / 2 - (bx0 + bx1) / 2, back - by1, (bx0 + bx1) / 2, by1);
+    }
+    if (extra.key === 'barCounter') {
+      return move(start, 0.5, x1 + 0.02 * w - bx0, (back + front) / 2 - (by0 + by1) / 2, bx0, (by0 + by1) / 2);
+    }
+    return move(start, 0.8, (x0 + x1) / 2 - (bx0 + bx1) / 2, front + 0.03 * h - by0, (bx0 + bx1) / 2, by0);
+  }
+
   // What the window says: parts the points do not make, and a seam that falls off
   // its side wall (the wing on the photo is not the length of the order).
   function shapeProblems(shape, pts) {
@@ -498,5 +544,5 @@
   }
 
   return { homography, invert3, apply, area, isConvexQuad, initialQuad, edgeBand, fitSize, PRODUCTS, canFitPhoto, TYPICAL, inputFrom, MAX_PARTS, directionFor, sendFiles, oneAtATime, sendProblem,
-    quadToQuad, lineCross, triangulate, shapeFor, initialPoints, piecesFor, shapeProblems, arcDepthFromHandle, SHAPE_NOTE };
+    quadToQuad, lineCross, triangulate, shapeFor, initialPoints, piecesFor, shapeProblems, arcDepthFromHandle, SHAPE_NOTE, extrasFor, extraPoints };
 });
