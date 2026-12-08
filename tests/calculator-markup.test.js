@@ -970,3 +970,29 @@ test('«Сцена» phone dock: the light stays whole, the views scroll when th
   assert.match(phone, /\n    body\.scene \.scene-dock \.viewer-room \{[^}]*flex: none;/);
   assert.match(phone, /\n    body\.scene \.scene-dock \.viewer-controls button \{[^}]*width: 36px; min-width: 36px; height: 36px;/);
 });
+
+test('«Сцена»: a hidden element stays hidden whatever the new look gives it (the lighting row on a panel showed and could not be ticked)', () => {
+  assert.match(sceneRule('body.scene [hidden]'), /display: none !important/);
+});
+
+test('«Сцена»: number fields have no browser arrows (− and + do that)', () => {
+  assert.match(sceneRule('body.scene input[type="number"]'), /appearance: textfield/);
+  assert.match(sceneCss(), /body\.scene input\[type="number"\]::-webkit-inner-spin-button, body\.scene input\[type="number"\]::-webkit-outer-spin-button \{ -webkit-appearance: none; margin: 0; \}/);
+});
+
+test('«Сцена» dock: view icons as a cube with the seen face lit, names in a quick tooltip, no slow system title', () => {
+  const dock = html.slice(html.indexOf('<div class="scene-dock scene-glass" id="sceneDock">'), html.indexOf('<!-- /.scene-dock -->'));
+  ['top', 'front', 'side', 'iso'].forEach(v => assert.match(dock, new RegExp('<button type="button" data-view="' + v + '" aria-label="[^"]+"><svg class="scene-ico"[^>]*>[^]*?class="scene-face"'), v));
+  assert.doesNotMatch(dock, /<button[^>]* title="/, 'the name comes from the tooltip');
+  const tip = sceneRule('body.scene .scene-dock .scene-tb-label');
+  assert.match(tip, /position: absolute/);
+  assert.match(tip, /opacity: 0/);
+  assert.match(sceneCss(), /body\.scene \.scene-dock button:hover \.scene-tb-label, body\.scene \.scene-dock button:focus-visible \.scene-tb-label \{ opacity: 1;/);
+});
+
+test('«Сцена»: the stone window (the site\'s) gets its own dark colours here, so its text reads', () => {
+  const win = sceneRule('body.scene .stone-view');
+  ['--surface: ', '--surface-sunk: ', '--ink: ', '--muted: ', '--ink-soft: ', '--line: ', '--line-strong: '].forEach(v => assert.match(win, new RegExp(v), v));
+  assert.match(win, /--surface: #1/, 'a dark surface');
+  assert.match(sceneRule('body.scene .stone-view .stone-view-step'), /background: rgba\(14, 17, 15/);
+});
