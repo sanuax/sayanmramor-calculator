@@ -1846,6 +1846,42 @@
   body.scene .scene-edges .scene-edge.selected { border-color: rgba(169, 209, 194, 0.55); background: rgba(127, 166, 152, 0.12); }
   body.scene .scene-edges .scene-edge.selected .pc-check { background: var(--scene-accent); border-color: var(--scene-accent); color: #13201b; }
 
+  /* «Доп. работы»: rows that open, «добавлено» by the arrow. */
+  body.scene #countertopExtras .work-item { border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); transition: border-color 160ms ease, background-color 160ms ease; }
+  body.scene #countertopExtras .work-item.open { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); }
+  body.scene #countertopExtras .work-item.is-added { border-color: rgba(169, 209, 194, 0.45); }
+  body.scene #countertopExtras .work-item-head { gap: 12px; padding: 12px 14px; }
+  body.scene #countertopExtras .work-item-icon { width: 52px; height: 52px; padding: 7px; box-sizing: border-box; border-radius: 12px; background: rgba(0, 0, 0, 0.28); --stone: url(#sceneStonePat); --stone-line: rgba(255, 255, 255, 0.6); }
+  body.scene #countertopExtras .work-item-title { font-size: 14.5px; font-weight: 600; }
+  body.scene #countertopExtras .work-item-hint { font-size: 12.5px; }
+  body.scene #countertopExtras .work-item-check { display: none; }
+  .scene-added { display: none; }
+  body.scene .scene-added {
+    flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--scene-accent);
+    opacity: 0; transform: scale(0.9); transition: opacity 160ms ease, transform 200ms var(--scene-ease);
+  }
+  body.scene .scene-added svg { width: 15px; height: 15px; fill: none; stroke: #13201b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  body.scene .work-item.is-added .scene-added { opacity: 1; transform: none; }
+
+  /* «Опции»: rows with a switch (the same checkboxes). */
+  body.scene .configurator .checkboxes { display: flex; flex-direction: column; gap: 8px; }
+  body.scene .checkbox-row:has(.scene-switch) {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); color: var(--ink); font-size: 14.5px; font-weight: 500; cursor: pointer;
+    text-transform: none; letter-spacing: 0; margin: 0; line-height: 1.35;
+  }
+  body.scene .scene-switch {
+    order: 2; flex: none; position: relative; width: 46px; height: 28px; margin: 0; border-radius: 14px; cursor: pointer;
+    -webkit-appearance: none; appearance: none; background: rgba(255, 255, 255, 0.16); transition: background-color 200ms ease;
+  }
+  body.scene .scene-switch::before {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 200ms var(--scene-ease);
+  }
+  body.scene .scene-switch:checked { background: var(--scene-accent); }
+  body.scene .scene-switch:checked::before { transform: translateX(18px); }
+  body.scene .scene-switch:focus-visible { outline: 2px solid var(--scene-accent); outline-offset: 2px; }
+
   .scene-sheet-grab, .scene-chip-sub { display: none; }
 
   /* A phone: the steps in a sheet over the 3D (two heights, scene-sheet.js), the price
@@ -5471,11 +5507,29 @@
   }
   enhanceSceneFields();
 
+  // ---- «Сцена»: «добавлено» on an extras row: a check by the arrow, lit by the same
+  // signs as today's choice (a chosen card, a filled row, a switched-on row).
+  document.querySelectorAll('#countertopExtras .work-item-head').forEach(head => {
+    const mark = document.createElement('span');
+    mark.className = 'scene-added';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.6 2.5L12 5.5"/></svg>';
+    head.insertBefore(mark, head.querySelector('.work-item-chevron'));
+  });
+  // «Опции»: the same checkboxes, drawn as switches.
+  document.querySelectorAll('.configurator .step[data-step-id="options"] .checkboxes input[type="checkbox"]').forEach(box => box.classList.add('scene-switch'));
+  function markSceneAdded() {
+    document.querySelectorAll('#countertopExtras .work-item').forEach(item => {
+      item.classList.toggle('is-added', !!item.querySelector('.work-item-head.selected, .pick-card.selected, .reveal-row.filled, input[type="checkbox"]:checked'));
+    });
+  }
+
   // The one recalculation entry point every input calls. It renders the
   // persistent summary exactly as before and keeps the resulting snapshot
   // (constructor state + pricing outcome) for the Result screen.
   function calculate() {
     updateSceneChips();
+    requestAnimationFrame(markSceneAdded);
     if (!DATA_LOADED) return;
     lastCalcSnapshot = computeAndRenderSummary();
     if (currentStepId === 'review') renderResult();

@@ -911,3 +911,20 @@ test('«Сцена» edge: two cards in a row, the same EDGE_TYPES profiles, a r
   assert.match(sceneRule('body.scene .scene-edges'), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(sceneRule('body.scene .scene-edges .scene-edge .pc-check'), /border-radius: 50%/);
 });
+
+// «Сцена», Task 7: extras show «добавлено» on the row, options are switches.
+test('«Сцена» extras: every row carries an «added» mark, lit by the same signs as today\'s choice', () => {
+  const fn = sceneFn('markSceneAdded');
+  assert.match(fn, /querySelectorAll\('#countertopExtras \.work-item'\)/);
+  assert.match(fn, /'\.work-item-head\.selected, \.pick-card\.selected, \.reveal-row\.filled, input\[type="checkbox"\]:checked'/);
+  assert.match(fn, /classList\.toggle\('is-added'/);
+  assert.match(html, /mark\.className = 'scene-added';/);
+  assert.match(html, /requestAnimationFrame\(markSceneAdded\)/);
+  assert.match(sceneRule('body.scene .work-item.is-added .scene-added'), /opacity: 1/);
+});
+
+test('«Сцена» options: the same checkboxes, drawn as switches', () => {
+  assert.match(html, /querySelectorAll\('\.configurator \.step\[data-step-id="options"\] \.checkboxes input\[type="checkbox"\]'\)\.forEach\(box => box\.classList\.add\('scene-switch'\)\)/);
+  assert.match(sceneRule('body.scene .scene-switch'), /appearance: none/);
+  assert.match(sceneRule('body.scene .scene-switch:checked'), /background: var\(--scene-accent\)/);
+});
