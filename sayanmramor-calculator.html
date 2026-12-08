@@ -5,6 +5,7 @@
 <!-- the GitHub Pages copy sends visitors to the own domain (2026-11-16); scripts/build_domain.js strips this line -->
 <script data-pages-redirect>if (location.hostname === 'sanuax.github.io') location.replace('https://sayanmramor.ru/studio/' + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0c0f0d">
 <title>Конфигуратор изделий из камня - Саянмрамор</title>
 <link rel="icon" href="/sayanmramor-site/assets/brand/favicon.ico">
 <link rel="preload" href="vendor/fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -1508,10 +1509,22 @@
     --scene-panel-w: 404px;
     --scene-top: 82px;
     background: radial-gradient(120% 90% at 30% 20%, #1a1f1c, #0c0f0d 70%) fixed;
+    /* Safari on an iPhone colours the strips under the clock and round the
+       address bar from this colour; a gradient alone leaves them white. */
+    background-color: #0c0f0d;
     color: var(--ink);
     padding-bottom: 0;
     height: 100dvh;
     overflow: hidden;
+  }
+  html:has(> body.scene) {
+    background-color: #0c0f0d;
+  }
+  /* On a phone the page holds still: no pinch or double-tap zoom anywhere
+     (iOS ignores user-scalable=no); what sets its own touch-action (the 3D:
+     none) keeps it, since :where() weighs nothing. */
+  :where(body.scene, body.scene *:not(.pfit-stage, .pfit-stage *)) {
+    touch-action: pan-x pan-y;
   }
   body.scene select option { color: #1c1d1b; }
   body.scene .site-header { display: none; }
@@ -1653,7 +1666,7 @@
   body.scene .scene-rows .scene-row.selected .pc-check { background: var(--scene-accent); border-color: var(--scene-accent); color: #13201b; }
   .scene-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
   body.scene .step-viewport {
-    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 24px 24px;
+    flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 22px 24px 24px;
     scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
   body.scene .step-title { font-family: var(--font-display); font-weight: 500; font-size: 22px; letter-spacing: -0.01em; }
@@ -4516,6 +4529,10 @@
   // only when the current step changes; on the first render, a resize or the
   // font arriving it is simply put in place.
   const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  // iOS Safari pinches the page whatever the viewport says: its own gesture
+  // events can be refused (as on the site's showroom). The 3D still takes
+  // two fingers through its pointer events.
+  ['gesturestart', 'gesturechange'].forEach(type => document.addEventListener(type, e => e.preventDefault(), { passive: false }));
   function placeStepLens(list, instant) {
     const lens = list.querySelector('.step-progress-lens');
     const item = list.querySelector('.step-progress-item.active');

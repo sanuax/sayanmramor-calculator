@@ -1043,6 +1043,18 @@ test('«Сцена» «Размеры»: the drawing fills its box instead of si
   assert.match(sceneRule('body.scene #dimSvg'), /width: 100%; height: auto;/);
 });
 
+test('«Сцена» on an iPhone: the strips under the clock and round the address bar are dark like the page, not white', () => {
+  assert.match(html, /<meta name="theme-color" content="#0c0f0d">/);
+  assert.match(sceneRule('body.scene'), /background-color: #0c0f0d;/, 'Safari takes the strip colour from the body; a gradient alone leaves it white');
+  assert.match(sceneRule('html:has(> body.scene)'), /background-color: #0c0f0d;/);
+});
+
+test('«Сцена» on a phone: the page never zooms and never moves sideways', () => {
+  assert.match(sceneRule(':where(body.scene, body.scene *:not(.pfit-stage, .pfit-stage *))'), /touch-action: pan-x pan-y;/, 'no pinch or double-tap zoom anywhere; the 3D keeps its own none');
+  assert.match(sceneRule('body.scene .step-viewport'), /overflow-x: hidden;/, 'the row of stone kinds is wider than the panel');
+  assert.match(html, /\['gesturestart', 'gesturechange'\]\.forEach\(type => document\.addEventListener\(type, e => e\.preventDefault\(\), \{ passive: false \}\)\);/, 'iOS pinches whatever the viewport says');
+});
+
 test('«Сцена»: a new price fades in softly; the same price and the calm-motion setting do not move', () => {
   const fn = sceneFn('setPriceValue');
   assert.match(fn, /const changed = !priceOut\.classList\.contains\('placeholder'\) && priceOut\.textContent !== text;/);
