@@ -669,6 +669,15 @@ test('the window sets points by the shape: a handle per point, the hints of the 
   assert.doesNotMatch(src, /Math\.min\(photo\.w/);  // a point may go past the photo's edge
 });
 
+test('walls, floors and panno: four corners of the area, the radius wall by its two arc middles', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  assert.match(src, /Поставьте точки на четыре угла участка\./);
+  assert.match(src, /Поставьте точки на четыре угла панно\./);
+  assert.match(src, /Ромбы - середины дуг сверху и снизу\./);
+  assert.match(src, /curve\.top/);
+  assert.match(src, /curve\.bottom/);
+});
+
 test('the fitting window says where the photo goes, and lets it go on closing', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
   assert.match(src, /Фото обрабатывается на вашем устройстве и никуда не загружается\. Лучше снимать без людей в кадре\./);

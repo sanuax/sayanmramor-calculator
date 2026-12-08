@@ -619,6 +619,6 @@
   return {
     buildGeometryModel, stairPlan, stairPath, marchesFor, sillPlan, radiusWallPlan, polygonArea,
     fireplacePlan,
-    STAIR_SHAPES, STEP_VARIANTS, SILL_VARIANTS, STAIR_MARCHES, MARCH_RANGE, U_FLIGHT_GAP_M, MIN_TREAD_DEPTH_M,
+    STAIR_SHAPES, STEP_VARIANTS, SILL_VARIANTS, SURFACE_LAYOUTS, PANEL_VARIANTS, STAIR_MARCHES, MARCH_RANGE, U_FLIGHT_GAP_M, MIN_TREAD_DEPTH_M,
   };
 });

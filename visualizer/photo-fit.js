@@ -28,6 +28,9 @@ const TEXT = {
   cornersAll: 'Поставьте точки на все углы столешницы, которые видно. Квадратик под краем - толщина кромки.',
   cornersAllSill: 'Поставьте точки на все углы подоконника, которые видно. Квадратик под краем - толщина кромки.',
   arcMid: 'Ромб - середина дуги.',
+  cornersArea: 'Поставьте точки на четыре угла участка.',
+  cornersPanno: 'Поставьте точки на четыре угла панно.',
+  arcMids: 'Ромбы - середины дуг сверху и снизу.',
   crossed: 'Углы перепутаны: передвиньте точки',
   mismatch: 'Размеры не сходятся с фото: проверьте длину крыла',
   typical: 'Рисунок по типичным размерам: размеры изделия ещё не введены',
@@ -139,7 +142,9 @@ export function openPhotoFit(opts) {
   const fit = PF.inputFrom(input.model, input.productKey);
   // the shape by the configurator's sizes: its points, its parts (photo-fit-math.js)
   const shape = PF.shapeFor(input.productKey, input.model);
-  const midIds = new Set(shape.parts.filter(p => p.curve && p.curve.mid).map(p => p.curve.mid));
+  // the diamonds: an arc's middle (a radius bay), a radius wall's top and bottom middles
+  const midIds = new Set();
+  shape.parts.forEach(p => { if (p.curve) [p.curve.mid, p.curve.top, p.curve.bottom].forEach(id => { if (id) midIds.add(id); }); });
   const material = input.material;
   const opener = document.activeElement;
 
@@ -226,7 +231,8 @@ export function openPhotoFit(opts) {
     const many = shape.points.length - midIds.size > 4;
     const sill = input.productKey === 'podokonnik';
     let text = many ? (sill ? TEXT.cornersAllSill : TEXT.cornersAll) : TEXT.corners;
-    if (midIds.size) text += ' ' + TEXT.arcMid;
+    if (shape.look) text = input.productKey === 'panno' ? TEXT.cornersPanno : TEXT.cornersArea;
+    if (midIds.size) text += ' ' + (midIds.size > 1 ? TEXT.arcMids : TEXT.arcMid);
     if (shape.note) text += ' ' + shape.note;
     if (fit.typical) text += ' ' + TEXT.typical;
     return text;

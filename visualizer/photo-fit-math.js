@@ -162,7 +162,8 @@
     return { w: Math.round(w * k), h: Math.round(h * k) };
   }
 
-  const PRODUCTS = ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik'];
+  const PRODUCTS = ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik', 'stena', 'pol', 'panno'];
+  const SURFACES = ['stena', 'pol', 'panno'];
   const NO_PHOTO = 'images/no-photo.webp';
   function canFitPhoto(productKey, stone) {
     if (!PRODUCTS.includes(productKey)) return false;
@@ -174,6 +175,10 @@
     stoleshnitsa_kuhnya: { lengthMm: 3000, depthMm: 600, thicknessMm: 20 },
     stoleshnitsa_vannaya: { lengthMm: 1200, depthMm: 550, thicknessMm: 20 },
     podokonnik: { lengthMm: 1500, depthMm: 300, thicknessMm: 20 },
+    // a wall: its width by its height; a floor: length by width; panno: length by width
+    stena: { lengthMm: 3000, depthMm: 2700, thicknessMm: 20 },
+    pol: { lengthMm: 4000, depthMm: 3000, thicknessMm: 20 },
+    panno: { lengthMm: 1200, depthMm: 800, thicknessMm: 20 },
   };
 
   // The piece as the 3D model has it (geometry-model.js): the main run (widthM is
@@ -193,7 +198,7 @@
   const MAX_PARTS = 3;
 
   // The site's request directions (js/offer-form.js DIRECTIONS keys).
-  const DIRECTION = { stoleshnitsa_kuhnya: 'kuhnya', stoleshnitsa_vannaya: 'vannaya', podokonnik: 'podokonniki' };
+  const DIRECTION = { stoleshnitsa_kuhnya: 'kuhnya', stoleshnitsa_vannaya: 'vannaya', podokonnik: 'podokonniki', stena: 'steny', pol: 'poly', panno: 'panno' };
   const directionFor = productKey => DIRECTION[productKey] || '';
 
   // ---- the shapes (2026-12-08, the owner: «учти все формы у КАЖДОГО изделия») -----
@@ -286,8 +291,40 @@
   }
   const waveAt = (curve, L, u) => curve.depthMm - curve.ampMm + curve.ampMm * Math.cos(Math.PI * 2 * (u - L / 2) / L);
 
+  // A wall, a floor, a panno: four corners, no edge, and the look of the type the
+  // client chose (geometry-model.js SURFACE_LAYOUTS, PANEL_VARIANTS): its joints, a
+  // border or a medallion, a backlight, a panno's frame. A radius wall also has the
+  // middles of its top and bottom arcs; the stone and the joints bend along them.
+  const WALL_STRIPS = 16;
+  function surfaceShape(productKey, model, fit) {
+    const p = fit.parts[0];
+    // the wall's length field is its height (the 3D stands it up); the typical sizes are width by height
+    const [X, Y] = productKey === 'stena' && !fit.typical ? [p.depthMm, p.lengthMm] : [p.lengthMm, p.depthMm];
+    const surface = model && model.surface, panel = model && model.panel;
+    const s = straightShape(X, Y);
+    s.kind = 'surface';
+    s.view = productKey === 'pol' ? 'floor' : 'front';
+    s.parts[0].front = [];
+    if (productKey === 'stena' && surface && surface.form === 'radius') {
+      // the middles start a little out of the corners' lines, so the client sees they bend
+      const k = 0.05 * Y;
+      s.kind = 'surface-radius';
+      s.points.push(pt('mid-top', X / 2, -k, 'mid'), pt('mid-bottom', X / 2, Y + k, 'mid'));
+      s.parts[0].curve = { type: 'wall-arc', top: 'mid-top', bottom: 'mid-bottom', strips: WALL_STRIPS };
+    }
+    s.look = {
+      pattern: (surface && surface.pattern) || null,
+      moduleMm: surface && surface.moduleM > 0 ? mm(surface.moduleM) : null,
+      motif: (surface && surface.motif) || null,
+      light: !!(surface && surface.light),
+      panel: panel && panel.variant ? panel.variant : null,
+    };
+    return Object.assign(s, { typical: fit.typical, note: '', thicknessMm: fit.thicknessMm });
+  }
+
   function shapeFor(productKey, model) {
     const fit = inputFrom(model, productKey);
+    if (SURFACES.includes(productKey)) return surfaceShape(productKey, model, fit);
     const L = fit.parts[0].lengthMm, W = fit.parts[0].depthMm;
     let shape = straightShape(L, W), note = '';
     const sill = productKey === 'podokonnik' && model && model.sill;
@@ -302,17 +339,26 @@
     const wings = !fit.typical && model && Array.isArray(model.wings) ? model.wings.filter(w => w.widthM > 0 && w.lengthM > 0) : [];
     if (productKey !== 'podokonnik' && wings.length === 2) shape = uShape(L, W, mm(wings[0].widthM), mm(wings[0].lengthM));
     else if (productKey !== 'podokonnik' && wings.length === 1) shape = lShape(wings[0].corner === 'right' ? 'right' : 'left', L, W, mm(wings[0].widthM), mm(wings[0].lengthM));
-    return Object.assign(shape, { typical: fit.typical, note, thicknessMm: fit.thicknessMm });
+    return Object.assign(shape, { typical: fit.typical, note, thicknessMm: fit.thicknessMm, look: null });
   }
 
   // Where the points stand before the client moves them: the shape's plan laid
   // into the typical view (the far side at 55% of the height, the near at 80%),
   // the whole outline in it (a figured sill's wave goes past its points).
+  // A wall or a panno stands facing the camera, in its own proportion, in the middle 60%.
   function initialPoints(shape, w, h) {
     const us = shape.points.map(p => p.plan[0]), vs = shape.points.map(p => p.plan[1]);
     shape.parts.forEach(part => { if (part.curve && part.curve.type === 'wave') vs.push(part.curve.depthMm); });
     const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
-    const H = quadToQuad([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], initialQuad(w, h));
+    let quad = initialQuad(w, h);
+    if (shape.view === 'front') {
+      const a = (u1 - u0) / (v1 - v0);
+      let qw = 0.6 * w, qh = qw / a;
+      if (qh > 0.6 * h) { qh = 0.6 * h; qw = qh * a; }
+      const [x0, y0] = [(w - qw) / 2, (h - qh) / 2];
+      quad = [[x0, y0], [x0 + qw, y0], [x0 + qw, y0 + qh], [x0, y0 + qh]];
+    }
+    const H = quadToQuad([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], quad);
     const out = {};
     shape.points.forEach(p => { out[p.id] = apply(H, p.plan); });
     return out;
@@ -359,6 +405,25 @@
       if (!on) return;
       const toPhoto = p => apply(on.H, p);
       const L = part.plan[1][0];
+      if (part.curve && part.curve.type === 'wall-arc') {
+        // a radius wall: strips from its top arc to its bottom one, each arc a curve
+        // through its two corners and its middle point
+        const [a, b, c, d] = part.corners.map(r => pts[r]);
+        const mt = pts[part.curve.top], mb = pts[part.curve.bottom];
+        if (!mt || !mb) return;
+        const along = (p0, m, p1) => {
+          const k = [2 * m[0] - (p0[0] + p1[0]) / 2, 2 * m[1] - (p0[1] + p1[1]) / 2];
+          return t => [(1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * k[0] + t * t * p1[0], (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * k[1] + t * t * p1[1]];
+        };
+        const top = along(a, mt, b), bottom = along(d, mb, c), n = part.curve.strips, Y = part.plan[2][1];
+        for (let i = 0; i < n; i++) {
+          const t0 = i / n, t1 = (i + 1) / n;
+          const photo = [top(t0), top(t1), bottom(t1), bottom(t0)];
+          if (!photo.every(q => Number.isFinite(q[0]) && Number.isFinite(q[1]))) return;
+          out.push({ photo, plan: [[L * t0, 0], [L * t1, 0], [L * t1, Y], [L * t0, Y]], poly: photo, band: false, seam: null, part: index });
+        }
+        return;
+      }
       let outline = part.plan, front = part.front;
       if (part.curve && part.curve.type === 'arc') {
         outline = arcPoints(L, arcDepthFromHandle(shape, pts)).concat([part.plan[2], part.plan[3]]);

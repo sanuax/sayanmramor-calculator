@@ -2369,7 +2369,7 @@
 <script src="visualizer/constants.js?v=6bc5cd23"></script>
 <script src="visualizer/cutout-geometry.js?v=bf2f8360"></script>
 <script src="visualizer/attachment-geometry.js?v=18c7db98"></script>
-<script src="visualizer/geometry-model.js?v=058d1445"></script>
+<script src="visualizer/geometry-model.js?v=bf855b1e"></script>
 <script src="product-parts.js?v=061b021a"></script>
 <script src="visualizer/material-adapter.js?v=727036b8"></script>
 <script src="visualizer/edge-profile.js?v=8b2049bd"></script>
@@ -2386,7 +2386,7 @@
 <script src="passport-model.js?v=44779720"></script>
 <script src="passport-pdf.js?v=880d1d48"></script>
 <!-- IMPORTMAP -->
-<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=ebf438ca","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=3c95e979","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=0ee0d509"}}</script>
+<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=ebf438ca","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=9699ec04","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=0ee0d509"}}</script>
 <!-- /IMPORTMAP -->
 <script type="module" src="visualizer/three-scene.js?v=0ee0d509"></script>
 <script>
@@ -3346,7 +3346,7 @@
   }
   // «Примерить на фото»: the window (visualizer/photo-fit.js) comes down only on the tap; until then
   // the page knows just which pieces get the button -- the same rule as PhotoFitMath.canFitPhoto.
-  const PHOTO_FIT_PRODUCTS = ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik'];
+  const PHOTO_FIT_PRODUCTS = ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik', 'stena', 'pol', 'panno'];
   function initViewerPhoto() {
     const btn = document.getElementById('viewerPhoto');
     btn.addEventListener('click', () => {
