@@ -34,7 +34,8 @@ test('edge: a hidden profile field, no edge-length input', () => {
 
 test('Back/Next carry SVG arrows, not text glyphs', () => {
   assert.match(html, /id="stepBackBtn"><svg class="step-nav-arrow"[^]*?<span>Назад<\/span><\/button>/);
-  assert.match(html, /id="stepNextBtn"><span>Далее<\/span><svg class="step-nav-arrow"/);
+  // «Сцена» (2026-12-08): «: <next step>» after «Далее», the arrow still an SVG
+  assert.match(html, /id="stepNextBtn"><span>Далее<\/span><span class="scene-next-to" id="sceneNextTo"><\/span><svg class="step-nav-arrow"/);
   assert.doesNotMatch(html, /← Назад|Далее →/);
 });
 
@@ -840,4 +841,39 @@ test('«Сцена»: the new copy keeps the short dash only', () => {
     const i = html.indexOf('class="' + c); return html.slice(i, i + 1500);
   }));
   blocks.forEach(b => assert.ok(!b.includes(' — '), 'a long dash in the scene copy'));
+});
+
+// «Сцена», stage 2, Task 4: the step rail, the view's step names, «Форма» and «Тип» as rows.
+const sceneFn = name => { const i = html.indexOf('function ' + name + '('); assert.ok(i > 0, name); return html.slice(i, html.indexOf('\n  }\n', i)); };
+
+test('«Сцена» rail: one segment per step of the product, a counter, «Далее: <шаг>», the same rules as the strip', () => {
+  const StepEngine = require('../step-engine.js');
+  assert.equal(StepEngine.getSteps('podokonnik').length, 6);
+  assert.equal(StepEngine.getSteps('stoleshnitsa_kuhnya').length, 7);
+  assert.equal(StepEngine.STEP_LABELS.material, 'Материал', 'the engine keeps its labels');
+  const rail = sceneFn('renderSceneRail');
+  assert.doesNotMatch(rail, /\b7\b/, 'no step count written in');
+  assert.match(rail, /progress\.length/);
+  assert.match(rail, /'Шаг ' \+ active\.position \+ ' из ' \+ progress\.length/);
+  assert.match(rail, /'Далее: ' \+ sceneStepLabel\(next\)/);
+  assert.match(rail, /setAttribute\('aria-label', sceneStepLabel\(step\)\)/);
+  assert.match(rail, /setAttribute\('aria-current', 'step'\)/);
+  assert.match(rail, /\.disabled = !step\.reachable/);
+  assert.match(rail, /goToStep\(step\.id\)/);
+  assert.match(html, /const SCENE_STEP_LABELS = \{ material: 'Камень' \}/);
+  assert.match(html, /renderStepProgress\(progress\);\n\s*renderSceneRail\(progress\);/);
+  assert.match(html, /<div class="scene-rail-wrap" id="sceneRail"/);
+});
+
+test('«Сцена» rows: «Форма» and «Тип» cards are rows with the top view in the stone and a round choice', () => {
+  ['shapeCardGrid', 'typeCardGrid', 'stairRiserGrid', 'facadeFormGrid'].forEach(id =>
+    assert.match(html, new RegExp('<div class="card-grid scene-rows" id="' + id + '"'), id));
+  assert.match(html, /card\.className = 'pick-card scene-row';\n\s*card\.dataset\.shapeValue = shapeDef\.value;/);
+  assert.match(sceneFn('choiceCard'), /card\.className = 'pick-card scene-row'/);
+  assert.match(html, /<pattern id="sceneStonePat"[^>]*><rect [^>]*fill="#d8d3c8"\/>\s*<image id="sceneStonePatImg"/, 'a light stone until one is chosen');
+  assert.match(sceneRule('body.scene .scene-rows'), /--stone: url\(#sceneStonePat\)/);
+  const row = sceneRule('body.scene .scene-rows .scene-row');
+  assert.match(row, /display: grid/);
+  assert.match(sceneRule('body.scene .scene-rows .scene-row .pc-check'), /border-radius: 50%/);
+  assert.match(sceneFn('updateSceneChips'), /sceneStonePatImg/);
 });

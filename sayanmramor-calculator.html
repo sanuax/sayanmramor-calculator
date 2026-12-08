@@ -1597,8 +1597,53 @@
     position: fixed; z-index: 10; top: var(--scene-top); right: 18px; bottom: 18px; width: var(--scene-panel-w);
     border-radius: 26px; display: flex; flex-direction: column; overflow: hidden; background: var(--scene-deep);
   }
-  body.scene .step-progress { position: static; flex: none; margin: 0; padding: 18px 20px 0; }
-  body.scene .step-progress-list { max-width: none; }
+  /* The rail replaces the strip in this look (the strip stays in the page, hidden). */
+  body.scene .step-progress { display: none; }
+  .scene-rail-wrap { flex: none; padding: 20px 24px 0; }
+  .scene-rail-wrap[hidden] { display: none; }
+  .scene-rail-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .scene-rail-count { flex: none; }
+  .scene-rail-next { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #c9cbc4; }
+  .scene-rail { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .scene-rail-item { flex: 1; min-width: 0; }
+  .scene-rail-seg { display: block; width: 100%; height: 18px; padding: 7px 0; margin: 0; border: 0; background: none; cursor: pointer; }
+  .scene-rail-seg::before { content: ''; display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); transition: background-color 200ms ease; }
+  .scene-rail-item.is-done .scene-rail-seg::before { background: rgba(169, 209, 194, 0.5); }
+  .scene-rail-item.is-active .scene-rail-seg::before { background: linear-gradient(90deg, #a9d1c2, #6f9f8d); }
+  .scene-rail-item:not(.is-active) .scene-rail-seg:not(:disabled):hover::before { background: rgba(169, 209, 194, 0.75); }
+  .scene-rail-seg:disabled { cursor: default; }
+  .scene-rail-seg:focus-visible { outline: 2px solid var(--scene-accent); outline-offset: 2px; border-radius: 4px; }
+  .scene-next-to { display: none; }
+  body.scene .scene-next-to { display: inline; margin-left: -10px; }
+  body.scene .step-num { display: none; }
+  body.scene .step-sub { padding-left: 0; font-size: 13px; }
+
+  /* «Форма», «Тип» and the risers: rows, the icon in the chosen stone, a round choice. */
+  body.scene .scene-rows { --stone: url(#sceneStonePat); --stone-line: rgba(255, 255, 255, 0.6); display: flex; flex-direction: column; gap: 8px; }
+  body.scene .scene-rows .scene-row {
+    display: grid; grid-template-columns: 52px minmax(0, 1fr) 22px; grid-template-areas: "icon title check" "icon desc check";
+    column-gap: 14px; row-gap: 2px; align-items: center; text-align: left;
+    padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04);
+    transition: border-color 160ms ease, background-color 160ms ease, transform 160ms var(--scene-ease);
+  }
+  body.scene .scene-rows .scene-row:hover { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.14); }
+  body.scene .scene-rows .scene-row:active { transform: scale(0.99); }
+  body.scene .scene-rows .scene-row > svg, body.scene .scene-rows .scene-row > img {
+    grid-area: icon; width: 52px; height: 52px; padding: 6px; box-sizing: border-box; border-radius: 12px; background: rgba(0, 0, 0, 0.28); object-fit: contain;
+  }
+  body.scene .scene-rows .scene-row .pc-title { grid-area: title; align-self: end; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  body.scene .scene-rows .scene-row .pc-desc { grid-area: desc; align-self: start; font-size: 12.5px; }
+  body.scene .scene-rows .scene-row .pc-check {
+    grid-area: check; align-self: center; margin: 0; visibility: visible; width: 22px; height: 22px; border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.28); background: none; color: transparent; font-size: 12px;
+  }
+  body.scene .scene-rows .scene-row.selected { border-color: rgba(169, 209, 194, 0.55); background: rgba(127, 166, 152, 0.12); }
+  body.scene .scene-rows .scene-row.selected .pc-title { color: #fff; }
+  body.scene .scene-rows .scene-row.selected .pc-check { background: var(--scene-accent); border-color: var(--scene-accent); color: #13201b; }
+  .scene-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
   body.scene .step-viewport {
     flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 24px 24px;
     scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
@@ -1709,7 +1754,8 @@
     body.scene .configurator-main.scene-panel.is-settling { transition: top 320ms var(--scene-drawer); }
     .scene-sheet-grab { display: grid; place-items: center; flex: none; height: 26px; touch-action: none; cursor: grab; }
     .scene-sheet-grab span { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
-    body.scene .step-progress { padding: 0 14px; }
+    .scene-rail-wrap { padding: 2px 18px 0; }
+    body.scene .scene-next-to { display: none; }
     body.scene .step-viewport { padding: 16px 18px 18px; }
     body.scene .step-title { font-size: 19px; }
     body.scene .step-nav {
@@ -1733,7 +1779,10 @@
     }
     body.scene .scene-cost .result-label, body.scene .scene-cost .scene-cost-toggle { display: none; }
     body.scene .scene-cost .result-price { font-size: clamp(16px, 5.4vw, 21px); white-space: nowrap; }
-    body.scene .scene-cost .result-price.placeholder { font-size: 12.5px; line-height: 1.3; }
+    body.scene .scene-cost .result-price.placeholder {
+      font-size: 12.5px; line-height: 1.3; white-space: normal; overflow: hidden;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    }
     body.scene .scene-cost .warning-box { display: none; }
     .scene-cost-more {
       position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(var(--scene-row) + env(safe-area-inset-bottom)); max-height: 62dvh; overflow: auto;
@@ -1859,6 +1908,11 @@
 </div>
 <!-- No WebGL: the chosen stone under a dark veil instead of the 3D. -->
 <div class="scene-nogl" id="sceneNoGl"><p>3D недоступно на этом устройстве</p></div>
+<!-- «Сцена»: the chosen stone as a fill for the row icons (the shapes' top view in the stone). -->
+<svg class="scene-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <pattern id="sceneStonePat" patternUnits="userSpaceOnUse" width="60" height="60"><rect width="60" height="60" fill="#d8d3c8"/>
+  <image id="sceneStonePatImg" width="60" height="60" preserveAspectRatio="xMidYMid slice"/></pattern>
+</defs></svg>
 <div class="wrap">
   <h1>Рассчитайте стоимость изделия</h1>
   <p class="subtitle">Ориентировочная стоимость за несколько секунд.</p>
@@ -1891,6 +1945,10 @@
     <div class="scene-sheet-grab" id="sceneSheetGrab" aria-hidden="true"><span></span></div>
     <!-- «Сцена»: the step track lives in the step panel, above the step. -->
     <nav class="step-progress" id="stepProgress" aria-label="Этапы расчёта" style="display:none"></nav>
+    <div class="scene-rail-wrap" id="sceneRail" hidden>
+      <div class="scene-rail-head"><span class="scene-rail-count" id="sceneRailCount"></span><span class="scene-rail-next" id="sceneRailNext"></span></div>
+      <ol class="scene-rail" id="sceneRailList" aria-label="Этапы расчёта"></ol>
+    </div>
     <!-- step-viewport: the ONLY thing the transition layer ever touches
          (see step-engine wiring below) -- 3D/price/summary/product-picker/
          progress bar/nav buttons all live outside it and never animate. -->
@@ -1909,10 +1967,10 @@
     <section class="step" data-step-id="type" id="productSubcategoryField" style="display:none">
       <div class="step-head"><span class="step-num">1</span><h2 class="step-title" id="typeStepTitle">Тип</h2></div>
       <div class="field">
-        <div class="card-grid" id="typeCardGrid" role="radiogroup" aria-labelledby="typeStepTitle"></div>
+        <div class="card-grid scene-rows" id="typeCardGrid" role="radiogroup" aria-labelledby="typeStepTitle"></div>
         <div class="choice-group" id="stairRiserField" hidden>
           <div class="choice-title" id="stairRiserTitle">Подступенки</div>
-          <div class="card-grid" id="stairRiserGrid" role="radiogroup" aria-labelledby="stairRiserTitle"></div>
+          <div class="card-grid scene-rows" id="stairRiserGrid" role="radiogroup" aria-labelledby="stairRiserTitle"></div>
           <!-- Real fields constructor-state.js reads (productConfig.lestnitsa.risers; productConfig.stupeni.riser for
                «Ступени»); the cards above drive them. -->
           <input type="checkbox" id="stair-risers" hidden>
@@ -1923,7 +1981,7 @@
              than one form (facade-model.js). -->
         <div class="choice-group" id="facadeFormField" hidden>
           <div class="choice-title" id="facadeFormTitle">Форма</div>
-          <div class="card-grid" id="facadeFormGrid" role="radiogroup" aria-labelledby="facadeFormTitle"></div>
+          <div class="card-grid scene-rows" id="facadeFormGrid" role="radiogroup" aria-labelledby="facadeFormTitle"></div>
         </div>
         <input type="hidden" id="facade-form" value="">
         <select id="productSubcategory" hidden></select>
@@ -2127,7 +2185,7 @@
       <div class="step-head"><span class="step-num">5</span><h2 class="step-title">Форма</h2></div>
       <div class="field">
         <label id="shapeLabel" class="visually-hidden-label">Форма</label>
-        <div class="card-grid" id="shapeCardGrid" role="radiogroup" aria-labelledby="shapeLabel"></div>
+        <div class="card-grid scene-rows" id="shapeCardGrid" role="radiogroup" aria-labelledby="shapeLabel"></div>
         <!-- Real select constructor-state.js reads (`#productShape`) -- kept
              exactly as before, hidden; the visible cards above drive it. -->
         <select id="productShape" hidden>
@@ -2519,7 +2577,7 @@
 
     <div class="step-nav" id="stepNav" style="display:none">
       <button type="button" class="step-nav-btn step-nav-back" id="stepBackBtn"><svg class="step-nav-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4.5M9.5 5L4.5 10L9.5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Назад</span></button>
-      <button type="button" class="step-nav-btn step-nav-next" id="stepNextBtn"><span>Далее</span><svg class="step-nav-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10H15.5M10.5 5L15.5 10L10.5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="step-nav-btn step-nav-next" id="stepNextBtn"><span>Далее</span><span class="scene-next-to" id="sceneNextTo"></span><svg class="step-nav-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10H15.5M10.5 5L15.5 10L10.5 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
       </div><!-- /.configurator-main -->
 
@@ -3383,6 +3441,8 @@
   const sceneHint = document.getElementById('sceneHint');
   const scenePhone = window.matchMedia('(max-width: 900px)');
   const sceneSheet = { height: 'low', dragging: false };
+  // The view's own step names (step-engine.js STEP_LABELS stay as they are).
+  const SCENE_STEP_LABELS = { material: 'Камень' };
   const sceneSheetEl = document.querySelector('.configurator-main');
   const sceneSheetTops = () => ({ low: Math.round(window.innerHeight * 0.52), high: 72 });
   // «* Расчёт указан для объектов ...»: shown only under a real price (its text ends with the asterisk).
@@ -3506,7 +3566,7 @@
   }
   SHAPE_TYPES.forEach(shapeDef => {
     const card = document.createElement('div');
-    card.className = 'pick-card';
+    card.className = 'pick-card scene-row';
     card.dataset.shapeValue = shapeDef.value;
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
@@ -4045,6 +4105,52 @@
   // recalculation re-renders the progress (a size field's change fires on
   // blur, i.e. on the very mousedown of a click here), and a rebuilt button
   // would lose that click.
+  // «Сцена»: the rail over the step: a segment per step of this product, «Шаг N из M»,
+  // «Далее: <шаг>». The same progress and the same rules as the strip above.
+  function sceneStepLabel(step) {
+    if (step.id === 'type') {
+      const title = document.getElementById('typeStepTitle').textContent.trim();
+      if (title) return title;
+    }
+    return SCENE_STEP_LABELS[step.id] || step.label;
+  }
+
+  function renderSceneRail(progress) {
+    const wrap = document.getElementById('sceneRail');
+    const list = document.getElementById('sceneRailList');
+    wrap.hidden = !progress.length;
+    if (!progress.length) return;
+    const ids = progress.map(step => step.id).join(' ');
+    if (list.dataset.steps !== ids) {
+      list.dataset.steps = ids;
+      list.replaceChildren(...progress.map(step => {
+        const item = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'scene-rail-seg';
+        btn.addEventListener('click', () => goToStep(step.id));
+        item.appendChild(btn);
+        return item;
+      }));
+    }
+    const at = progress.findIndex(step => step.active);
+    const active = progress[Math.max(0, at)];
+    const next = at >= 0 ? progress[at + 1] : null;
+    progress.forEach((step, i) => {
+      const item = list.children[i];
+      const btn = item.firstElementChild;
+      item.className = 'scene-rail-item' + (step.active ? ' is-active' : '') + (step.done ? ' is-done' : '') + (step.reachable ? '' : ' is-locked');
+      btn.setAttribute('aria-label', sceneStepLabel(step));
+      btn.title = sceneStepLabel(step);
+      btn.disabled = !step.reachable;
+      if (step.active) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+    });
+    document.getElementById('sceneRailCount').textContent = 'Шаг ' + active.position + ' из ' + progress.length;
+    document.getElementById('sceneRailNext').textContent = next ? 'Далее: ' + sceneStepLabel(next) : 'Готово';
+    document.getElementById('sceneNextTo').textContent = next ? ': ' + sceneStepLabel(next) : '';
+  }
+
   function renderStepProgress(progress) {
     const ids = progress.map(step => step.id).join(' ');
     let list = stepProgressEl.querySelector('.step-progress-list');
@@ -4170,6 +4276,7 @@
     const progress = StepEngine.buildProgress(productKey, currentStepId, isCurrentStepDataValid);
     stepProgressEl.style.display = '';
     renderStepProgress(progress);
+    renderSceneRail(progress);
 
     const activeSection = document.querySelector('.configurator .step[data-step-id="' + currentStepId + '"]');
     const activePosition = progress.find(p => p.active);
@@ -4302,7 +4409,7 @@
   // the edge/shape cards).
   function choiceCard(def, onSelect) {
     const card = document.createElement('div');
-    card.className = 'pick-card';
+    card.className = 'pick-card scene-row';
     card.setAttribute('role', 'radio');
     card.setAttribute('aria-checked', 'false');
     card.setAttribute('aria-label', def.title);
@@ -4925,6 +5032,7 @@
       const url = stone.image ? 'url("data/' + stone.image + '")' : 'none';
       document.getElementById('sceneStoneSwatch').style.backgroundImage = url;
       document.getElementById('sceneNoGl').style.backgroundImage = url;
+      if (stone.image) document.getElementById('sceneStonePatImg').setAttribute('href', 'data/' + stone.image);
     }
   }
 
