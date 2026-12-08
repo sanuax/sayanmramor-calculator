@@ -1671,7 +1671,10 @@
   body.scene .scene-cost .result-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
   body.scene .scene-cost .result-price { font: 500 30px/1.1 var(--font-display); letter-spacing: -0.02em; color: #fff; font-variant-numeric: tabular-nums; margin: 0; min-height: 0; }
   body.scene .scene-cost .result-price.placeholder { font: 500 14px/1.45 var(--font); letter-spacing: 0; color: #c9cbc4; }
-  body.scene .scene-cost .warning-box { margin: 0; color: var(--scene-warm); background: rgba(240, 167, 127, 0.1); border-color: rgba(240, 167, 127, 0.35); }
+  body.scene .scene-cost .warning-box { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; color: var(--scene-warm); background: rgba(240, 167, 127, 0.1); border-color: rgba(240, 167, 127, 0.35); }
+  body.scene .scene-cost .scene-approx { color: var(--scene-accent); }
+  body.scene .scene-area { margin-top: -4px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  body.scene .scene-area[hidden] { display: none; }
   .scene-cost-toggle {
     align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 14px; border-radius: 12px;
     background: none; border: 1px solid rgba(255, 255, 255, 0.12); color: var(--ink); font-size: 13px; cursor: pointer; transition: transform 160ms var(--scene-ease);
@@ -1882,6 +1885,42 @@
   body.scene .scene-switch:checked::before { transform: translateX(18px); }
   body.scene .scene-switch:focus-visible { outline: 2px solid var(--scene-accent); outline-offset: 2px; }
 
+  /* «Итог»: the stone card with the price, the actions, what the price is made of, what was built. */
+  body.scene .configurator-columns.is-result .step-nav { display: none; }
+  body.scene .result-panel { gap: 14px; }
+  body.scene .result-hero { min-height: 220px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.08); }
+  body.scene .result-hero::after { background: linear-gradient(to top, rgba(14, 17, 15, 0.9) 12%, rgba(14, 17, 15, 0.5) 62%, rgba(14, 17, 15, 0.12)); }
+  body.scene .result-hero-body { padding: 20px 20px 18px; }
+  body.scene .result-hero-kicker { font-size: 13px; color: rgba(255, 255, 255, 0.82); }
+  body.scene .result-total { font: 500 32px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+  body.scene .result-total.is-manual { font: 500 19px/1.3 var(--font-display); }
+  body.scene .result-hero .price-note, body.scene .result-price-note { font-size: 12px; line-height: 1.45; color: rgba(255, 255, 255, 0.68); }
+  body.scene #resultCtaBtn { height: 54px; padding: 0 18px; border-radius: 16px; font-size: 15px; transition: transform 160ms var(--scene-ease), background-color 160ms ease; }
+  body.scene #resultCtaBtn:active { transform: scale(0.97); }
+  body.scene .lead-note { font-size: 12.5px; text-align: center; }
+  body.scene .result-secondary { gap: 8px; margin-top: 12px; }
+  body.scene .result-secondary .lead-secondary-btn, body.scene .result-showroom-link {
+    min-height: 48px; padding: 0 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+    color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: transform 160ms var(--scene-ease), background-color 160ms ease;
+  }
+  body.scene .result-secondary .lead-secondary-btn:active, body.scene .result-showroom-link:active { transform: scale(0.97); }
+  @media (hover: hover) {
+    body.scene .result-secondary .lead-secondary-btn:hover, body.scene .result-showroom-link:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
+  }
+  body.scene .result-price-parts { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; background: rgba(255, 255, 255, 0.03); }
+  body.scene .result-price-parts summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; font-size: 14px; color: var(--ink); }
+  body.scene .result-price-parts summary::after, body.scene .result-price-parts[open] summary::after {
+    content: ''; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+    transform: translateY(-2px) rotate(45deg); transition: transform 200ms var(--scene-ease);
+  }
+  body.scene .result-price-parts[open] summary::after { transform: translateY(2px) rotate(225deg); }
+  body.scene .result-lines { margin: 0 16px 14px; border-top-color: rgba(255, 255, 255, 0.08); }
+  body.scene .result-built-title { margin: 10px 0 10px; font: 500 16px/1.3 var(--font-display); }
+  body.scene .result-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  body.scene .result-card { border-radius: 16px; border-color: rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); padding: 12px 14px; }
+  body.scene .result-card-label { font-size: 12.5px; }
+  body.scene .result-card-edit { font-size: 12.5px; color: var(--scene-accent); }
+
   .scene-sheet-grab, .scene-chip-sub { display: none; }
 
   /* A phone: the steps in a sheet over the 3D (two heights, scene-sheet.js), the price
@@ -1939,7 +1978,13 @@
       font-size: 12.5px; line-height: 1.3; white-space: normal; overflow: hidden;
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
     }
-    body.scene .scene-cost .warning-box { display: none; }
+    body.scene .scene-area { margin: 2px 0 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* the warning: a warm strip just over the bottom row; the step scrolls clear of it */
+    body.scene .scene-cost .warning-box {
+      position: fixed; z-index: 11; left: 10px; right: 10px; bottom: calc(var(--scene-row) + env(safe-area-inset-bottom) + 6px);
+      padding: 8px 12px; font-size: 12.5px; line-height: 1.4; background: #2c241f; border-color: rgba(240, 167, 127, 0.4);
+    }
+    body.scene:has(#warningOut[style*="block"]) .configurator-columns:not(.is-result) .step-viewport { padding-bottom: 76px; }
     .scene-cost-more {
       position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(var(--scene-row) + env(safe-area-inset-bottom)); max-height: 62dvh; overflow: auto;
       padding: 18px 18px 20px; border-radius: 22px 22px 0 0; background: #1b201d; border-top: 1px solid rgba(255, 255, 255, 0.09);
@@ -2807,6 +2852,7 @@
             <div class="summary-info scene-cost scene-glass" id="sceneCost">
               <div class="result-label">Ориентировочная стоимость</div>
               <div class="result-price placeholder" id="priceOut">Выберите тип изделия, материал и размеры, чтобы увидеть расчёт</div>
+              <div class="scene-area" id="sceneArea" hidden></div>
               <div class="warning-box" id="warningOut" style="display:none"></div>
               <button type="button" class="scene-cost-toggle" id="sceneCostToggle" aria-expanded="false" aria-controls="sceneCostMore">Из чего цена<svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
               <div class="scene-cost-more" id="sceneCostMore" hidden>
@@ -3604,6 +3650,7 @@
     stepCountNoteEl.textContent = figures.join(' · ');
   }
   const priceOut = document.getElementById('priceOut');
+  const sceneArea = document.getElementById('sceneArea');
   // «Сцена»: declared up here, the first calculate() runs before the scene block below.
   const sceneProductChip = document.getElementById('sceneProductChip');
   const sceneStoneChip = document.getElementById('sceneStoneChip');
@@ -5183,6 +5230,12 @@
 
   function setPriceValue(text) {
     priceOut.textContent = text;
+    // «Сцена»: «≈» and «*» in the accent; the text stays the same.
+    const approx = /^≈ (.+)\*$/.exec(text);
+    if (approx) {
+      const mark = sign => Object.assign(document.createElement('span'), { className: 'scene-approx', textContent: sign });
+      priceOut.replaceChildren(mark('≈'), ' ' + approx[1], mark('*'));
+    }
     priceOut.classList.remove('placeholder');
     priceRegionNote.hidden = !text.endsWith('*');
   }
@@ -5591,6 +5644,7 @@
     warningOut.style.display = 'none';
     warningOut.innerHTML = '';
     remainderOut.textContent = '';
+    sceneArea.hidden = true;
 
     // A facade's or a fireplace's sizes are its own (facade-model.js,
     // fireplace-model.js), not width x length.
@@ -5867,6 +5921,10 @@
       html += `<br>Опции: <span>${optionLabels.join(', ')}</span>`;
     }
     breakdown.innerHTML = html;
+    // «Сцена»: the product's area under the price.
+    const sceneAreaM2 = fireplaceInfo ? fireplaceInfo.areaM2 : facadeInfo ? facadeInfo.areaM2 : job.mainAreaM2;
+    sceneArea.textContent = decimal2(sceneAreaM2) + ' м² · Москва и область';
+    sceneArea.hidden = !(sceneAreaM2 > 0);
 
     if (result.remainderM2 !== null) {
       remainderOut.textContent = 'Остаток слэба после раскроя: ' + decimal2(result.remainderM2) + ' м²';

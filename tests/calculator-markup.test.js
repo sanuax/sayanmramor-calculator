@@ -928,3 +928,23 @@ test('«Сцена» options: the same checkboxes, drawn as switches', () => {
   assert.match(sceneRule('body.scene .scene-switch'), /appearance: none/);
   assert.match(sceneRule('body.scene .scene-switch:checked'), /background: var\(--scene-accent\)/);
 });
+
+test('«Сцена» result: the stone card in the panel, the price in Unbounded 32, no footer and no price card on the result', () => {
+  const review = html.slice(html.indexOf('<section class="step" data-step-id="review"'), html.indexOf('</section>', html.indexOf('<section class="step" data-step-id="review"')));
+  assert.match(review, /<div class="result-hero" id="resultHero">\s*<img class="result-hero-img" id="resultHeroImg"/);
+  assert.match(sceneRule('body.scene .result-total'), /font: 500 32px\/1\.1 var\(--font-display\)/);
+  assert.match(sceneRule('body.scene .configurator-columns.is-result .scene-cost'), /display: none/);
+  assert.match(sceneRule('body.scene .configurator-columns.is-result .step-nav'), /display: none/);
+  assert.match(sceneRule('body.scene .result-cards'), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+});
+
+test('«Сцена» price card: the area under the price, ≈ and * in the accent, the warning warm and seen on a phone too', () => {
+  assert.match(html, /<div class="result-price placeholder" id="priceOut">[^<]*<\/div>\s*<div class="scene-area" id="sceneArea" hidden><\/div>\s*<div class="warning-box" id="warningOut"/);
+  assert.match(html, /sceneArea\.textContent = decimal2\(sceneAreaM2\) \+ ' м² · Москва и область';/);
+  assert.match(sceneFn('setPriceValue'), /scene-approx/);
+  assert.match(sceneRule('body.scene .scene-cost .warning-box'), /color: var\(--scene-warm\)/);
+  assert.match(sceneCss(), /--scene-warm: #f0a77f;/);
+  const phone = sceneCss().slice(sceneCss().indexOf('@media (max-width: 900px) {'));
+  assert.doesNotMatch(phone, /\.scene-cost \.warning-box \{ display: none; \}/, 'the warning is not hidden on a phone');
+  assert.match(phone, /\n    body\.scene \.scene-cost \.warning-box \{[^}]*position: fixed;/);
+});
