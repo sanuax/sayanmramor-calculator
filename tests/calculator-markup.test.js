@@ -948,3 +948,18 @@ test('«Сцена» price card: the area under the price, ≈ and * in the acce
   assert.doesNotMatch(phone, /\.scene-cost \.warning-box \{ display: none; \}/, 'the warning is not hidden on a phone');
   assert.match(phone, /\n    body\.scene \.scene-cost \.warning-box \{[^}]*position: fixed;/);
 });
+
+test('«Сцена» products: a glass window with «Что будем считать?», five in a row, two on a phone, closed by ×, the veil or Escape', () => {
+  const win = html.slice(html.indexOf('<section class="step scene-products scene-glass">'), html.indexOf('</section>', html.indexOf('<section class="step scene-products scene-glass">')));
+  assert.match(win, /<h2 class="scene-products-title">Что будем считать\?<\/h2>/);
+  assert.match(win, /<button type="button" class="scene-products-close" id="sceneProductsClose" aria-label="Закрыть"/);
+  assert.match(win, /<div class="product-grid" id="productGrid"/);
+  assert.match(html, /<div class="scene-veil" id="sceneProductsVeil"><\/div>\s*<section class="step scene-products scene-glass">/);
+  assert.match(sceneRule('body.scene .scene-products .product-grid'), /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
+  const phone = sceneCss().slice(sceneCss().indexOf('@media (max-width: 900px) {'));
+  assert.match(phone, /\n    body\.scene \.scene-products \.product-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(sceneRule('body.scene.scene-products-open .configurator:has(.configurator-columns.has-product) > .scene-veil'), /display: block/);
+  assert.match(html, /sceneProductsClose\.addEventListener\('click', closeSceneProducts\);/);
+  assert.match(html, /document\.getElementById\('sceneProductsVeil'\)\.addEventListener\('click', closeSceneProducts\);/);
+  assert.match(html, /scene-products-open'\) && selectedProductKey\) closeSceneProducts\(\);/, 'Escape closes it once a product is chosen');
+});

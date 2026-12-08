@@ -1661,6 +1661,22 @@
     margin: 0; padding: 22px 24px; border-radius: 26px; background: var(--scene-deep);
   }
   body.scene:not(.scene-products-open) .configurator:has(.configurator-columns.has-product) > .scene-products { display: none; }
+  .scene-veil, .scene-products-head { display: none; }
+  body.scene .scene-products > .step-head { display: none; }
+  body.scene .scene-products-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  body.scene .scene-products-title { margin: 0; font: 500 22px/1.2 var(--font-display); letter-spacing: -0.01em; color: #fff; }
+  body.scene .scene-products-close {
+    flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05); color: var(--ink); transition: transform 160ms var(--scene-ease);
+  }
+  body.scene .scene-products-close:active { transform: scale(0.95); }
+  body.scene .scene-products-close .scene-ico { width: 18px; height: 18px; }
+  body.scene .configurator:not(:has(.configurator-columns.has-product)) .scene-products-close { display: none; }
+  body.scene .scene-products .product-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  /* Over a calculation: the rest dims, a tap on it closes the window. */
+  body.scene.scene-products-open .configurator:has(.configurator-columns.has-product) > .scene-veil {
+    display: block; position: fixed; inset: 0; z-index: 25; background: rgba(8, 10, 9, 0.55);
+  }
 
   /* The price card, top left. */
   body.scene .configurator-columns .scene-cost {
@@ -2010,6 +2026,8 @@
     body.scene .scene-hint { left: 50%; bottom: calc(48dvh + 66px); white-space: normal; width: max-content; max-width: calc(100vw - 40px); transition: opacity 200ms ease; }
     body.scene.scene-sheet-high .scene-dock, body.scene.scene-sheet-high .scene-hint { opacity: 0; pointer-events: none; }
 
+    body.scene .scene-products .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    body.scene .scene-products-title { font-size: 19px; }
     body.scene .configurator > .scene-products { top: var(--scene-top); width: calc(100vw - 20px); max-height: calc(100dvh - var(--scene-top) - 10px); padding: 16px; border-radius: 22px; }
     body.scene.scene-no-3d:has(.configurator-columns.has-product) .scene-nogl { padding: 0 0 48dvh; }
   }
@@ -2122,8 +2140,13 @@
   <p class="subtitle">Ориентировочная стоимость за несколько секунд.</p>
 
   <div class="configurator">
+    <div class="scene-veil" id="sceneProductsVeil"></div>
     <section class="step scene-products scene-glass">
       <div class="step-head"><span class="step-num">1</span><h2 class="step-title">Тип изделия</h2></div>
+      <div class="scene-products-head">
+        <h2 class="scene-products-title">Что будем считать?</h2>
+        <button type="button" class="scene-products-close" id="sceneProductsClose" aria-label="Закрыть"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+      </div>
       <div class="field">
         <label id="productLabel" class="visually-hidden-label">Тип изделия</label>
         <div class="product-grid" id="productGrid" role="radiogroup" aria-labelledby="productLabel"></div>
@@ -5305,6 +5328,9 @@
     document.body.classList.toggle('scene-products-open', open);
     sceneProductChip.setAttribute('aria-expanded', String(open));
   });
+  const sceneProductsClose = document.getElementById('sceneProductsClose');
+  sceneProductsClose.addEventListener('click', closeSceneProducts);
+  document.getElementById('sceneProductsVeil').addEventListener('click', closeSceneProducts);
   sceneStoneChip.addEventListener('click', () => { if (selectedProductKey) goToStep('material'); });
   sceneCostToggle.addEventListener('click', () => {
     const open = sceneCostMore.hidden;
