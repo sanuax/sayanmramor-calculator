@@ -696,7 +696,7 @@ test('the extra parts: a button for each one the order has, its own points, a se
   assert.match(src, /PF\.extraPoints\(/);
   assert.match(src, /delete active\[/);
   assert.match(src, /Части из заказа/);
-  assert.match(src, /class: 'pfit-extras', hidden: true/);
+  assert.match(src, /class: 'pfit-extras[^']*', hidden: true/);
   assert.match(src, /'data-point': tag \? tag \+ ':' \+ p\.id : p\.id/);
 });
 
@@ -739,5 +739,41 @@ test('the page sends from the fitting by the site\'s own code, loaded on demand,
   assert.match(body, /sendLead\(/);
   assert.match(body, /sendFiles\(/);
   assert.doesNotMatch(body, /OfferHandoff\.blobs|localStorage|sessionStorage|indexedDB/);
-  assert.match(html, /openPhotoFit\(\{ input: window\.ThreeScene\.photoFitInput\(\), send: photoFitSend\(\) \}\)/);
+  assert.match(html, /openPhotoFit\(\{ input: window\.ThreeScene\.photoFitInput\(\), send: photoFitSend\(\), label: photoFitLabel\(\) \}\)/);
+});
+
+// «Студия» (2026-12-08, the owner's pick of three mockups): the photo is the result, so it takes
+// the whole window and the controls sit on frosted glass over it.
+test('the fitting window in the «Студия» look: glass over a full photo, the stone named, a round «i»', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  const rule = sel => { const i = src.indexOf('\n' + sel + ' {'); return i < 0 ? '' : src.slice(i, src.indexOf('}', i)); };
+  // the owner: the circle behind «i» stays round on a phone, not squeezed
+  const mark = rule('.pfit-i');
+  assert.match(mark, /flex: none/);
+  const w = (mark.match(/width: (\d+)px/) || [])[1], h = (mark.match(/height: (\d+)px/) || [])[1];
+  assert.ok(w && w === h, 'the mark is as wide as it is tall: ' + mark);
+  assert.match(mark, /border-radius: 50%/);
+  // the top: the stone and the piece, «Другое фото» and the close
+  assert.match(src, /opts\.label/);
+  assert.match(src, /class: 'pfit-chip/);
+  assert.match(src, /el\('div', \{ class: 'pfit-top' \}, \[[^\]]*againLabel/);
+  assert.match(rule('.pfit-glass'), /backdrop-filter: blur\(/);
+  // the photo fits between the top and the dock, and goes under the glass when zoomed
+  assert.match(src, /function safeBox\(/);
+  // the points: a dark underlay under every white line, the dragged one marked
+  assert.match(src, /pfit-under/);
+  assert.match(src, /pfit-dot is-on/);
+  // details: the display font, a press, the reduced motion, the phone's sheet
+  assert.match(src, /var\(--font-display/);
+  assert.match(src, /scale\(0\.97\)/);
+  assert.match(src, /prefers-reduced-motion: reduce/);
+  assert.match(src, /@media \(max-width: 900px\)/);
+});
+
+test('the page names the stone and the piece for the fitting window', () => {
+  const start = html.indexOf('function photoFitLabel(');
+  assert.ok(start > 0, 'photoFitLabel in the page');
+  const body = html.slice(start, html.indexOf('\n  }\n', start));
+  assert.match(body, /STONES_BY_ID\[selectedStoneId\]/);
+  assert.match(body, /PRODUCTS\[selectedProductKey\]/);
 });

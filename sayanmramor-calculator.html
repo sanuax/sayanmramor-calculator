@@ -2386,7 +2386,7 @@
 <script src="passport-model.js?v=44779720"></script>
 <script src="passport-pdf.js?v=880d1d48"></script>
 <!-- IMPORTMAP -->
-<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=71ffbd54","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=03180edd","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=0ee0d509"}}</script>
+<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=71ffbd54","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=22fffb54","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=0ee0d509"}}</script>
 <!-- /IMPORTMAP -->
 <script type="module" src="visualizer/three-scene.js?v=0ee0d509"></script>
 <script>
@@ -3347,13 +3347,19 @@
   // «Примерить на фото»: the window (visualizer/photo-fit.js) comes down only on the tap; until then
   // the page knows just which pieces get the button -- the same rule as PhotoFitMath.canFitPhoto.
   const PHOTO_FIT_PRODUCTS = ['stoleshnitsa_kuhnya', 'stoleshnitsa_vannaya', 'podokonnik', 'stena', 'pol', 'panno'];
+  // the window's top names the stone and the piece: «Calacatta Lincoln · Столешница для кухни»
+  function photoFitLabel() {
+    const stone = selectedStoneId ? STONES_BY_ID[selectedStoneId] : null;
+    const product = selectedProductKey ? PRODUCTS[selectedProductKey] : null;
+    return { stone: stone ? stone.name : '', product: product ? product.label : '' };
+  }
   function initViewerPhoto() {
     const btn = document.getElementById('viewerPhoto');
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
       btn.disabled = true;
       import('./visualizer/photo-fit.js')
-        .then(m => { btn.disabled = false; return m.openPhotoFit({ input: window.ThreeScene.photoFitInput(), send: photoFitSend() }); })
+        .then(m => { btn.disabled = false; return m.openPhotoFit({ input: window.ThreeScene.photoFitInput(), send: photoFitSend(), label: photoFitLabel() }); })
         .catch(err => { console.error('[photo-fit]', err); })
         .finally(() => { btn.disabled = false; });
     });
