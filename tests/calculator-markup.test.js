@@ -678,6 +678,18 @@ test('walls, floors and panno: four corners of the area, the radius wall by its 
   assert.match(src, /curve\.bottom/);
 });
 
+test('the renderer lays the type chosen: joints by the module, border, medallion, light, a panno frame, inlay and glow', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit-render.js'), 'utf8');
+  assert.match(src, /setLook\(look\)/);
+  ['uLayout', 'uModule', 'uMotif', 'uGlow', 'uPanel', 'uExtent'].forEach(u => assert.match(src, new RegExp('uniform (float|vec4) ' + u + ';'), u));
+  assert.match(src, /JOINT_MM = 2\b/);
+  assert.match(src, /BORDER_MM = 150\b/);
+  assert.match(src, /FRAME_MM = 60\b/);
+  assert.match(src, /MEDALLION_K = 0\.2\b/);
+  const win = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
+  assert.match(win, /renderer\.setLook\(shape\.look\)/);
+});
+
 test('the fitting window says where the photo goes, and lets it go on closing', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'visualizer', 'photo-fit.js'), 'utf8');
   assert.match(src, /Фото обрабатывается на вашем устройстве и никуда не загружается\. Лучше снимать без людей в кадре\./);

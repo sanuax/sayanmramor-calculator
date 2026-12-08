@@ -584,6 +584,7 @@ export function openPhotoFit(opts) {
       bitmap.close();          // the renderer keeps its own copy in a texture
       bitmap = null;
       renderer.setStone(material, stoneImage);
+      renderer.setLook(shape.look);
       if (!mask) mask = el('canvas');
       mask.width = photo.w; mask.height = photo.h;
       strokes = [];

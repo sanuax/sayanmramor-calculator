@@ -15,8 +15,13 @@
 // the mask is painted the photo shows through (a kettle, a tap brought back by
 // the client).
 //
-// Plain WebGL 1, no three.js: the photo first over the whole frame, then the
-// pieces' triangles. Loaded only from photo-fit.js, itself loaded only on the
+// A wall, a floor or a panno also gets the look of the type chosen (setLook, as
+// the 3D): the joints of its tiles or panels by the module, a border or a
+// medallion of the stone turned 90°, a backlight lighter at the edges; a panno's
+// frame, inlay, or the glow of its backlight around it.
+//
+// Plain WebGL 1, no three.js: the photo first over the whole frame, then a
+// backlit panno's glow, then the pieces' triangles. Loaded only from photo-fit.js, itself loaded only on the
 // tap. Nothing here keeps the photo anywhere but in the textures and canvases
 // it is given; dispose() lets them go.
 import './photo-fit-math.js';
@@ -26,6 +31,14 @@ const BLUR_DIVISOR = 16;       // the shading map: the photo at 1/16
 const STONE_W = 1024, STONE_H = 512;   // power of two: mipmaps for far, small parts
 const JPEG_QUALITY = 0.85;
 const SEAM_MM = 1.5;           // a seam: this much darker stone either side of its line
+const JOINT_MM = 2;            // a joint between tiles or panels
+const BORDER_MM = 150;         // a floor's border («По рисунку»)
+const FRAME_MM = 60;           // a panno's frame («Декоративное»)
+const MEDALLION_K = 0.2;       // a medallion / an inlay: its radius against the shorter side
+const GLOW_MM = 150;           // how far a backlit panno's glow goes past its edge
+const LAYOUTS = { grid: 1, diagonal: 2, panels: 3 };
+const MOTIFS = { border: 1, medallion: 2 };
+const PANELS = { framed: 1, inlay: 2, backlit: 3 };
 
 // aPos in the photo's pixels
 const VERT = `
@@ -57,9 +70,32 @@ uniform float uSwap;
 uniform vec4 uSeam;
 // the pattern's span in mm: x along the grain, y across
 uniform vec2 uPattern;
+// the part's plan box, mm: x0 y0 x1 y1
+uniform vec4 uExtent;
+// 0 none, 1 grid, 2 diagonal, 3 panels (joints along x only)
+uniform float uLayout;
+uniform float uModule;
+// 0 none, 1 border, 2 medallion
+uniform float uMotif;
+// 1: lighter towards the edges (a backlit wall or panno)
+uniform float uGlow;
+// 0 plain, 1 framed, 2 inlay, 3 backlit
+uniform float uPanel;
+// the stone's mean light: a border, a frame, a medallion go lighter on a dark stone, darker on a light one
+uniform float uStoneLum;
 
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float mirror(float t) { return 1.0 - abs(mod(t, 2.0) - 1.0); }
+vec3 stoneAt(vec2 mm) { return texture2D(uStone, vec2(mirror(mm.x / uPattern.x), mirror(mm.y / uPattern.y))).rgb; }
+// a line JOINT_MM wide where d (mm) is 0; w: how many mm a pixel spans; far off it
+// fades to a faint line instead of a grey wash
+float lineAt(float d, float w) {
+  // at least about a pixel wide, fainter as the joint gets thinner than a pixel
+  float hw = max(${(JOINT_MM / 2).toFixed(1)}, 0.6 * w);
+  return (1.0 - smoothstep(hw - 0.5 * w, hw + 0.5 * w, abs(d))) * clamp(${JOINT_MM.toFixed(1)} / w, 0.35, 1.0);
+}
+float joint(float x, float m, float w) { return lineAt((fract(x / m + 0.5) - 0.5) * m, w); }
+float hash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
 
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
@@ -69,8 +105,61 @@ void main() {
   vec3 q = uInv * vec3(p, 1.0);
   vec2 plan = q.xy / q.z;
   vec2 mm = uSwap > 0.5 ? plan.yx : plan;
-  vec3 stone = texture2D(uStone, vec2(mirror(mm.x / uPattern.x), mirror(mm.y / uPattern.y))).rgb;
+  // how many mm one pixel spans here (for the joints' smoothing)
+  float w = 1.0;
+#ifdef GL_OES_standard_derivatives
+  w = max(length(fwidth(plan)), 1e-3);
+#endif
+  vec2 at = plan - uExtent.xy, size = uExtent.zw - uExtent.xy;
+  // past the edge (mm; 0 inside): a backlit panno's glow on the photo around it
+  if (uMode > 1.5) {
+    vec2 out2 = max(max(-at, at - size), 0.0);
+    float glow = (1.0 - smoothstep(0.0, ${GLOW_MM.toFixed(1)}, length(out2))) * 0.6;
+    gl_FragColor = vec4(min(photo + vec3(1.0, 0.92, 0.78) * glow, 1.0), 1.0);
+    return;
+  }
+  vec3 stone = stoneAt(mm);
   if (uBand > 0.5) stone *= 0.85;
+  else {
+    float edge = min(min(at.x, size.x - at.x), min(at.y, size.y - at.y));
+    float lines = 0.0;
+    bool field = true;
+    float tone = uStoneLum < 0.4 ? 1.35 : 0.8;
+    // a panno's frame or a floor's border: a band along the edge, its stone turned 90°
+    float bandW = uPanel > 0.5 && uPanel < 1.5 ? ${FRAME_MM.toFixed(1)} : (uMotif > 0.5 && uMotif < 1.5 ? ${BORDER_MM.toFixed(1)} : 0.0);
+    if (bandW > 0.0) {
+      if (edge < bandW) { stone = min(stoneAt(mm.yx + 977.0) * tone, 1.0); field = false; }
+      lines = max(lines, lineAt(edge - bandW, w));
+    }
+    // a medallion (floor «Художественная») or an inlay (panno «Художественное»): a circle
+    // in the middle of another cut of the stone, a darker ring round it
+    if (uMotif > 1.5 || (uPanel > 1.5 && uPanel < 2.5)) {
+      float r = ${MEDALLION_K.toFixed(1)} * min(size.x, size.y);
+      float d = length(at - 0.5 * size);
+      if (d < r) {
+        // the stone turned, in the motif's tone; its middle the field's own stone again
+        vec2 c = (at - 0.5 * size).yx;
+        stone = d < 0.8 * r ? stoneAt(c + vec2(1300.0, 700.0)) : min(stoneAt(c * 1.6 + vec2(600.0, 500.0)) * tone, 1.0);
+        field = false;
+      }
+      lines = max(lines, lineAt(d - r, w));
+      lines = max(lines, lineAt(d - 0.8 * r, w) * step(d, r));
+    }
+    // the joints of the tiles (from the part's corner) or of full-height panels
+    if (field && uLayout > 0.5 && uModule > 0.0) {
+      vec2 g = uLayout > 1.5 && uLayout < 2.5 ? vec2(at.x + at.y, at.x - at.y) * 0.70710678 : at;
+      // every tile (panel) its own cut of the slab, as they are cut in life
+      vec2 tile = floor(g / uModule);
+      if (uLayout > 2.5) tile.y = 0.0;
+      float hsh = hash(tile);
+      stone = stoneAt(mm + vec2(hsh * 1700.0, fract(hsh * 7.31) * 900.0));
+      lines = max(lines, joint(g.x, uModule, w));
+      if (uLayout < 2.5) lines = max(lines, joint(g.y, uModule, w));
+    }
+    // the joints: the grey of the grout, seen on a light stone and a dark one
+    stone = mix(stone, vec3(0.42), 0.75 * lines);
+    if (uGlow > 0.5) stone = mix(stone, min(stone * 1.3 + 0.12, 1.0), 1.0 - smoothstep(0.0, 400.0, edge));
+  }
   if (uSeam.w > 0.5) {
     float d = abs(dot(uSeam.xy, plan) + uSeam.z) / max(length(uSeam.xy), 1e-6);
     float w = ${SEAM_MM.toFixed(1)};
@@ -130,6 +219,7 @@ const luminance = (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
 // The stone photo as the 3D prepares it: the crop, the exposure lift of a
 // light stone shot too dark, the character's contrast and saturation.
+let c0lum = 0.5;   // the last stone's mean light (stoneCanvas)
 function stoneCanvas(img, material) {
   const MA = window.MaterialAdapter;
   const crop = material.imageCrop || 0;
@@ -142,6 +232,7 @@ function stoneCanvas(img, material) {
   let sum = 0;
   for (let i = 0; i < d.length; i += 4) sum += luminance(d[i], d[i + 1], d[i + 2]);
   const gain = MA ? MA.photoExposure(material, sum / 64) : 1;
+  c0lum = Math.min(1, (sum / 64) * gain);
   const c = canvas2d(STONE_W, STONE_H);
   const ctx = c.getContext('2d');
   const filters = [];
@@ -189,6 +280,7 @@ export function createPhotoFitRenderer(canvas) {
   let hasMask = false;
   let pattern = [2400, 1412];
   let size = [1, 1];
+  let lookNow = null;
 
   // the photo's mean light under the tops: the 1/16 map's pixels inside their outlines
   function meanUnder(polys) {
@@ -241,6 +333,7 @@ export function createPhotoFitRenderer(canvas) {
     // material: MaterialAdapter.resolveMaterial(stone); image: the loaded stone photo.
     setStone(material, image) {
       const c = stoneCanvas(image, material);
+      gl.uniform1f(u('uStoneLum'), c0lum);
       gl.activeTexture(gl.TEXTURE2);
       upload(gl, tex.stone, c, true);
       c.width = c.height = 0;
@@ -249,12 +342,13 @@ export function createPhotoFitRenderer(canvas) {
     },
     // PF.piecesFor(...): { photo, plan, poly, band, seam, part }, photo in setPhoto's pixels.
     setPieces(list) {
-      // the grain goes along each part's long side: the top's plan says which
-      const swapOf = {};
+      // each part's plan box (its tops together: a radius wall is 16 strips), and the
+      // grain along its long side
+      const box = {};
       (list || []).forEach(pc => {
         if (pc.band) return;
-        const xs = pc.plan.map(q => q[0]), ys = pc.plan.map(q => q[1]);
-        swapOf[pc.part] = Math.max(...xs) - Math.min(...xs) < Math.max(...ys) - Math.min(...ys);
+        const b = box[pc.part] || (box[pc.part] = [Infinity, Infinity, -Infinity, -Infinity]);
+        pc.plan.forEach(([x, y]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); });
       });
       pieces = [];
       (list || []).forEach(pc => {
@@ -266,10 +360,17 @@ export function createPhotoFitRenderer(canvas) {
         pieces.push({
           // GLSL mat3 is column by column
           inv: new Float32Array([inv[0], inv[3], inv[6], inv[1], inv[4], inv[7], inv[2], inv[5], inv[8]]),
-          band: !!pc.band, swap: !!swapOf[pc.part], seam: pc.seam || null, tris,
+          band: !!pc.band, seam: pc.seam || null, tris,
+          box: box[pc.part] || [0, 0, 0, 0],
+          swap: !!box[pc.part] && box[pc.part][2] - box[pc.part][0] < box[pc.part][3] - box[pc.part][1],
+          toPhoto: pc.band ? null : PF.quadToQuad(pc.plan, pc.photo),
         });
       });
       gl.uniform1f(u('uMeanLum'), meanUnder((list || []).filter(pc => !pc.band && pc.poly).map(pc => pc.poly)));
+    },
+    // shape.look: { pattern, moduleMm, motif, light, panel } (photo-fit-math.js), or null.
+    setLook(look) {
+      lookNow = look || null;
     },
     setMask(maskCanvas) {
       hasMask = !!maskCanvas;
@@ -279,7 +380,17 @@ export function createPhotoFitRenderer(canvas) {
     render() {
       const [w, h] = size;
       const verts = [0, 0, w, 0, 0, h, w, 0, w, h, 0, h];
-      const ranges = [];
+      const ranges = [], halos = [];
+      const look = lookNow || {};
+      // a backlit panno: its glow on the photo, past each edge by GLOW_MM
+      if (showStone && look.panel === 'backlit') pieces.forEach(pc => {
+        if (pc.band || !pc.toPhoto) return;
+        const [x0, y0, x1, y1] = pc.box, G = GLOW_MM;
+        const quad = [[x0 - G, y0 - G], [x1 + G, y0 - G], [x1 + G, y1 + G], [x0 - G, y1 + G]].map(c => PF.apply(pc.toPhoto, c));
+        if (!quad.every(c => Number.isFinite(c[0]) && Number.isFinite(c[1])) || !PF.isConvexQuad(quad)) return;
+        halos.push([verts.length / 2, 6, pc]);
+        [0, 1, 2, 0, 2, 3].forEach(i => verts.push(quad[i][0], quad[i][1]));
+      });
       if (showStone) pieces.forEach(pc => { ranges.push([verts.length / 2, pc.tris.length / 2, pc]); verts.push(...pc.tris); });
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
@@ -289,8 +400,20 @@ export function createPhotoFitRenderer(canvas) {
       [tex.photo, tex.shade, tex.stone, tex.mask].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
       gl.uniform1f(u('uMode'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.uniform1f(u('uLayout'), LAYOUTS[look.pattern] || 0);
+      gl.uniform1f(u('uModule'), look.moduleMm || 0);
+      gl.uniform1f(u('uMotif'), MOTIFS[look.motif] || 0);
+      gl.uniform1f(u('uPanel'), PANELS[look.panel] || 0);
+      gl.uniform1f(u('uGlow'), look.light || look.panel === 'backlit' ? 1 : 0);
+      gl.uniform1f(u('uMode'), 2);
+      halos.forEach(([first, count, pc]) => {
+        gl.uniformMatrix3fv(u('uInv'), false, pc.inv);
+        gl.uniform4f(u('uExtent'), pc.box[0], pc.box[1], pc.box[2], pc.box[3]);
+        gl.drawArrays(gl.TRIANGLES, first, count);
+      });
       gl.uniform1f(u('uMode'), 1);
       ranges.forEach(([first, count, pc]) => {
+        gl.uniform4f(u('uExtent'), pc.box[0], pc.box[1], pc.box[2], pc.box[3]);
         gl.uniformMatrix3fv(u('uInv'), false, pc.inv);
         gl.uniform1f(u('uBand'), pc.band ? 1 : 0);
         gl.uniform1f(u('uSwap'), pc.swap ? 1 : 0);
