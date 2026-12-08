@@ -3,7 +3,7 @@
 # published version (origin, see scene_frames.py) and in this worktree give the
 # same #priceOut and the same lines of the result (#resultLines, #resultCards).
 # Needs the local server (port 8010) and python playwright; run from the worktree.
-# Run: python scripts/ui-check/scene_prices.py
+# Run: python scripts/ui-check/scene_prices.py [product ...]
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -28,7 +28,7 @@ def read(b, key, use_base):
         pg.evaluate(FILL); pg.wait_for_timeout(300)
     for sid in ('edge', 'options'):
         if sid in steps:
-            pg.evaluate("id => goToStep(id)", sid); pg.wait_for_timeout(300); pg.evaluate(CHOICES); pg.wait_for_timeout(300)
+            pg.evaluate("id => goToStep(id)", sid); pg.wait_for_timeout(900); pg.evaluate(CHOICES); pg.wait_for_timeout(400)
     pg.evaluate("id => goToStep(id)", 'review'); pg.wait_for_timeout(1200)
     got = pg.evaluate("['priceOut', 'resultTotal', 'resultLines', 'resultCards'].map(id => document.getElementById(id).textContent.replace(/\\s+/g, ' ').replace(/Изменить/g, '').trim())")
     pg.close()
@@ -38,7 +38,7 @@ def read(b, key, use_base):
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     probe = b.new_page(); probe.goto(BASE); probe.wait_for_timeout(2500)
-    keys = probe.evaluate("[...document.querySelectorAll('#productGrid input')].map(i => i.value)"); probe.close()
+    keys = sys.argv[1:] or probe.evaluate("[...document.querySelectorAll('#productGrid input')].map(i => i.value)"); probe.close()
     bad = 0
     for key in keys:
         old, new = read(b, key, True), read(b, key, False)
