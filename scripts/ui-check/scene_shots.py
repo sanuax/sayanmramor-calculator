@@ -12,7 +12,7 @@ MODE = sys.argv[2] if len(sys.argv) > 2 else 'd'
 BASE = 'http://localhost:8010/sayanmramor-calculator/sayanmramor-calculator.html'
 SET = ("([s, v]) => { const i = document.querySelector(s); if (!i) return s + ' missing'; i.value = v;"
        " i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); return s + '=' + v; }")
-SIZES = {'d': [(1440, 900), (1280, 800)], 'p': [(390, 844)]}[MODE]
+SIZES = {'d': [(1440, 900), (1280, 800)], 'p': [(390, 844), (320, 640)]}[MODE]
 OUT.mkdir(parents=True, exist_ok=True)
 
 with sync_playwright() as p:
@@ -35,6 +35,11 @@ with sync_playwright() as p:
         for i, sid in enumerate(steps):
             pg.evaluate("id => goToStep(id)", sid); pg.wait_for_timeout(1800)
             pg.screenshot(path=str(OUT / f'{MODE}{w}-{i + 1}-{sid}.png'))
+        if MODE == 'p':  # Review Focus 3: a size field in focus stands clear of the bottom row
+            pg.evaluate("id => goToStep(id)", 'dimensions'); pg.wait_for_timeout(1500)
+            pg.focus('#wing-width'); pg.wait_for_timeout(900)
+            print('wing-width', pg.evaluate("() => { const f = document.getElementById('wing-width').getBoundingClientRect(), n = document.getElementById('stepNav').getBoundingClientRect(), v = document.getElementById('stepViewport').getBoundingClientRect(); return { field: [Math.round(f.top), Math.round(f.bottom)], nav: Math.round(n.top), view: Math.round(v.top), clear: f.top >= v.top && f.bottom <= n.top }; }"))
+            pg.screenshot(path=str(OUT / f'{MODE}{w}-focus.png'))
         print(w, h, 'steps', steps, 'errors', errors)
         ctx.close()
     b.close()

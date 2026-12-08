@@ -1640,6 +1640,7 @@
     position: fixed; z-index: 10; bottom: 18px; left: calc((100vw - var(--scene-panel-w) - 18px) / 2); transform: translateX(-50%);
     display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 20px; max-width: calc(100vw - var(--scene-panel-w) - 54px);
   }
+  .scene-dock > .scene-glass { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   body.scene .scene-dock .viewer-controls { flex-wrap: nowrap; gap: 2px; align-items: center; }
   body.scene .scene-dock .viewer-room { gap: 6px; padding-left: 8px; margin-left: 4px; border-left: 1px solid rgba(255, 255, 255, 0.1); }
   body.scene .scene-dock .viewer-controls button {
@@ -1679,6 +1680,91 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .scene-pill, .scene-round, .scene-cost-toggle, body.scene .scene-dock .viewer-controls button, body.scene .scene-actions .viewer-ar { transition: none; }
+  }
+  .scene-sheet-grab, .scene-chip-sub { display: none; }
+
+  /* A phone: the steps in a sheet over the 3D (two heights, scene-sheet.js), the price
+     and «Далее» on one bottom row, the views above the sheet, one chip on top. */
+  @media (max-width: 900px) {
+    body.scene { --scene-top: 64px; --scene-drawer: cubic-bezier(0.32, 0.72, 0, 1); --scene-row: 68px; }
+    .scene-top { top: 10px; left: 10px; right: 10px; gap: 8px; }
+    .scene-brand, .scene-top #sceneStoneChip { display: none; }
+    .scene-pill { height: 44px; }
+    .scene-round { width: 44px; height: 44px; }
+    .scene-chip { max-width: calc(100vw - 20px - 3 * 52px); padding-right: 12px; }
+    .scene-chip-thumb { width: 30px; height: 30px; border-radius: 9px; }
+    .scene-chip-text { flex-direction: column; align-items: flex-start; gap: 3px; }
+    .scene-chip-name { max-width: 100%; font-size: 13px; line-height: 1.15; }
+    .scene-chip-sub:not([hidden]) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11.5px; line-height: 1.1; }
+    .scene-menu { top: 52px; width: min(300px, calc(100vw - 20px)); }
+    body.scene .scene-actions { top: 10px; right: 62px; gap: 8px; }
+    body.scene .scene-actions .viewer-ar { width: 44px; height: 44px; padding: 0; justify-content: center; }
+    body.scene .scene-actions .viewer-ar span { display: none; }
+    body.scene .scene-actions .viewer-ar-note { position: fixed; top: 62px; left: 10px; right: 10px; width: auto; }
+
+    /* the sheet: the page sets its top (low 52% of the screen, high 72 px) */
+    body.scene .configurator-main.scene-panel {
+      top: 52dvh; left: 0; right: 0; bottom: 0; width: auto; border-radius: 26px 26px 0 0; border-bottom: 0;
+    }
+    body.scene .configurator-main.scene-panel.is-settling { transition: top 320ms var(--scene-drawer); }
+    .scene-sheet-grab { display: grid; place-items: center; flex: none; height: 26px; touch-action: none; cursor: grab; }
+    .scene-sheet-grab span { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+    body.scene .step-progress { padding: 0 14px; }
+    body.scene .step-viewport { padding: 16px 18px 18px; }
+    body.scene .step-title { font-size: 19px; }
+    body.scene .step-nav {
+      justify-content: flex-end; gap: 8px; min-height: calc(var(--scene-row) + env(safe-area-inset-bottom));
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); box-sizing: border-box;
+    }
+    body.scene .step-nav .step-nav-back { width: 48px; padding: 0; }
+    body.scene .step-nav .step-nav-next { margin-left: 0; }
+    @media (max-width: 360px) {
+      body.scene .step-nav .step-nav-next { padding: 0 14px 0 16px; gap: 8px; }
+      body.scene .configurator-columns .scene-cost { right: 176px; }
+    }
+    body.scene .step-nav .step-nav-back span { display: none; }
+
+    /* the bottom row's left: the price; a tap opens «Из чего цена» */
+    body.scene .configurator-columns .scene-cost {
+      top: auto; left: 0; right: 196px; bottom: 0; width: auto; max-height: none; overflow: visible; z-index: 11;
+      height: calc(var(--scene-row) + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom) 18px; box-sizing: border-box;
+      justify-content: center; gap: 0; border-radius: 0; cursor: pointer;
+      background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    }
+    body.scene .scene-cost .result-label, body.scene .scene-cost .scene-cost-toggle { display: none; }
+    body.scene .scene-cost .result-price { font-size: clamp(16px, 5.4vw, 21px); white-space: nowrap; }
+    body.scene .scene-cost .result-price.placeholder { font-size: 12.5px; line-height: 1.3; }
+    body.scene .scene-cost .warning-box { display: none; }
+    .scene-cost-more {
+      position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(var(--scene-row) + env(safe-area-inset-bottom)); max-height: 62dvh; overflow: auto;
+      padding: 18px 18px 20px; border-radius: 22px 22px 0 0; background: #1b201d; border-top: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.4); cursor: auto;
+    }
+
+    /* the views and the light ride above the sheet (the page sets their bottom), gone when it is high */
+    body.scene .scene-dock {
+      left: 10px; right: 10px; bottom: calc(48dvh + 10px); transform: none; max-width: none; padding: 0; gap: 8px; justify-content: space-between; border-radius: 0;
+      background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transition: opacity 200ms ease;
+    }
+    .scene-dock > .scene-glass {
+      padding: 4px; border-radius: 16px; background: var(--scene-glass); border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 34px rgba(0, 0, 0, 0.38);
+      -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+    }
+    body.scene .scene-dock .viewer-controls { flex: none; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    body.scene .scene-dock .viewer-controls::-webkit-scrollbar { display: none; }
+    body.scene .scene-dock .viewer-room { flex: 0 1 auto; flex-wrap: nowrap; margin: 0; padding: 4px; border-left: 1px solid rgba(255, 255, 255, 0.09); }
+    body.scene .scene-dock .viewer-room-modes { padding: 0; background: none; box-shadow: none; }
+    body.scene .scene-dock .scene-room-label, body.scene .scene-dock .viewer-facades-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    body.scene .scene-dock .viewer-controls button { padding: 0; width: 38px; min-width: 38px; height: 38px; }
+    body.scene .scene-hint { left: 50%; bottom: calc(48dvh + 66px); white-space: normal; width: max-content; max-width: calc(100vw - 40px); transition: opacity 200ms ease; }
+    body.scene.scene-sheet-high .scene-dock, body.scene.scene-sheet-high .scene-hint { opacity: 0; pointer-events: none; }
+
+    body.scene .configurator > .scene-products { top: var(--scene-top); width: calc(100vw - 20px); max-height: calc(100dvh - var(--scene-top) - 10px); padding: 16px; border-radius: 22px; }
+    body.scene.scene-no-3d:has(.configurator-columns.has-product) .scene-nogl { padding: 0 0 48dvh; }
+  }
+  @media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+    body.scene .configurator-main.scene-panel.is-settling { transition: none; }
   }
 </style>
 </head>
@@ -1765,7 +1851,7 @@
      «≡» is the site's menu (the links of #siteNav above, listed by script). -->
 <div class="scene-top" id="sceneTop">
   <a class="scene-pill scene-glass scene-brand" href="/sayanmramor-site/index.html"><b>САЯНМРАМОР</b><span>Калькулятор</span></a>
-  <button type="button" class="scene-pill scene-glass scene-chip" id="sceneProductChip" aria-expanded="false" aria-controls="productGrid"><img class="scene-chip-thumb" id="sceneProductThumb" alt="" hidden><span class="scene-chip-text"><span class="scene-chip-name" id="sceneProductName">Выберите изделие</span></span><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
+  <button type="button" class="scene-pill scene-glass scene-chip" id="sceneProductChip" aria-expanded="false" aria-controls="productGrid"><img class="scene-chip-thumb" id="sceneProductThumb" alt="" hidden><span class="scene-chip-text"><span class="scene-chip-name" id="sceneProductName">Выберите изделие</span><small class="scene-chip-sub" id="sceneProductStone" hidden></small></span><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
   <button type="button" class="scene-pill scene-glass scene-chip" id="sceneStoneChip" hidden><span class="scene-chip-swatch" id="sceneStoneSwatch"></span><span class="scene-chip-text"><span class="scene-chip-name" id="sceneStoneName"></span><small class="scene-chip-meta" id="sceneStoneMeta"></small></span></button>
   <span class="scene-grow"></span>
   <button type="button" class="scene-round scene-glass" id="sceneMenuBtn" aria-label="Меню сайта" aria-expanded="false" aria-controls="sceneMenu"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>
@@ -1802,6 +1888,7 @@
          changes between steps. -->
     <div class="configurator-columns">
       <div class="configurator-main scene-panel scene-glass">
+    <div class="scene-sheet-grab" id="sceneSheetGrab" aria-hidden="true"><span></span></div>
     <!-- «Сцена»: the step track lives in the step panel, above the step. -->
     <nav class="step-progress" id="stepProgress" aria-label="Этапы расчёта" style="display:none"></nav>
     <!-- step-viewport: the ONLY thing the transition layer ever touches
@@ -2447,7 +2534,7 @@
                 </div>
                 <p class="scene-hint scene-glass" id="sceneHint" hidden><span class="scene-i" aria-hidden="true">i</span>Крутите изделие пальцем или мышью, колесо приближает</p>
                 <div class="scene-dock scene-glass" id="sceneDock">
-                <div class="viewer-controls">
+                <div class="viewer-controls scene-glass">
                   <button type="button" data-view="top" aria-label="Сверху" title="Сверху"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9h16" opacity=".55"/></svg><span class="scene-tb-label">Сверху</span></button>
                   <button type="button" data-view="front" aria-label="Спереди" title="Спереди"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7M19 12v7"/></svg><span class="scene-tb-label">Спереди</span></button>
                   <button type="button" data-view="side" aria-label="Сбоку" title="Сбоку"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11l5 3H4z"/><path d="M5 12v7M18 12v7"/></svg><span class="scene-tb-label">Сбоку</span></button>
@@ -2456,7 +2543,7 @@
                   <button type="button" id="viewerDims" aria-pressed="false" aria-label="Размеры" title="Размеры" hidden><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="1.5"/><path d="M7 8.5v3M11 8.5v4M15 8.5v3"/></svg><span class="scene-tb-label">Размеры</span></button>
                   <button type="button" id="viewerReset" aria-label="Сбросить вид" title="Сбросить вид"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg><span class="scene-tb-label">Сбросить вид</span></button>
                 </div>
-                <div class="viewer-controls viewer-room">
+                <div class="viewer-controls viewer-room scene-glass">
                   <div class="viewer-room-modes" role="group" aria-label="Обстановка">
                     <button type="button" data-room="studio" aria-pressed="true"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none" opacity=".35"/></svg><span class="scene-room-label">Студия</span></button>
                     <button type="button" data-room="day" aria-pressed="false"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><span class="scene-room-label">День</span></button>
@@ -2573,6 +2660,8 @@
 <script src="step-engine.js?v=c21c885f"></script>
 <script src="result-model.js?v=e49508cd"></script>
 <!-- Long words in the option cards break with a hyphen in any browser (2026-11-16): soft-hyphen.js. -->
+<!-- The «Сцена» phone sheet: where a let-go sheet settles, how high a step opens it (2026-12-08). -->
+<script src="scene-sheet.js?v=76771ee3"></script>
 <script src="soft-hyphen.js?v=8fe91a8b"></script>
 <script>SoftHyphen.watch(document);</script>
 <!-- The site's request (2026-10-26): «Получить расчёт» goes there; one contract, the site's own file. -->
@@ -3293,6 +3382,9 @@
   const sceneMenu = document.getElementById('sceneMenu');
   const sceneHint = document.getElementById('sceneHint');
   const scenePhone = window.matchMedia('(max-width: 900px)');
+  const sceneSheet = { height: 'low', dragging: false };
+  const sceneSheetEl = document.querySelector('.configurator-main');
+  const sceneSheetTops = () => ({ low: Math.round(window.innerHeight * 0.52), high: 72 });
   // «* Расчёт указан для объектов ...»: shown only under a real price (its text ends with the asterisk).
   const priceRegionNote = document.getElementById('priceRegionNote');
   priceRegionNote.hidden = true;
@@ -4073,6 +4165,7 @@
 
     const previousStepId = currentStepId;
     currentStepId = StepEngine.resolveCurrentStep(productKey, desiredStepId);
+    if (currentStepId !== previousStepId) setSceneSheet(SceneSheet.stepHeight(currentStepId));
 
     const progress = StepEngine.buildProgress(productKey, currentStepId, isCurrentStepDataValid);
     stepProgressEl.style.display = '';
@@ -4823,8 +4916,10 @@
     }
     const stone = selectedStoneId ? STONES_BY_ID[selectedStoneId] : null;
     sceneStoneChip.hidden = !stone;
+    document.getElementById('sceneProductStone').hidden = !stone;
     if (stone) {
       document.getElementById('sceneStoneName').textContent = stone.name;
+      document.getElementById('sceneProductStone').textContent = stone.name;
       const country = stone.countries && stone.countries[0];
       document.getElementById('sceneStoneMeta').textContent = [stone.category_label_ru, country && country.label_ru].filter(Boolean).join(' · ');
       const url = stone.image ? 'url("data/' + stone.image + '")' : 'none';
@@ -4895,12 +4990,94 @@
   });
   // The hint over the 3D: once, until the first touch of the 3D.
   viewerCanvas.addEventListener('pointerdown', () => { sceneHint.hidden = true; }, { once: true });
+  if (window.matchMedia('(pointer: coarse)').matches) sceneHint.lastChild.textContent = 'Крутите изделие пальцем, двумя пальцами - ближе';
   if (window.ResizeObserver) {
     const sceneRo = new ResizeObserver(() => updateSceneInsets());
     sceneRo.observe(document.querySelector('.configurator-main'));
     sceneRo.observe(document.getElementById('sceneDock'));
   }
   window.addEventListener('resize', updateSceneInsets);
+
+  // ---- «Сцена» on a phone: the steps in a sheet at two heights over the 3D.
+  // Low: the sheet's top at 52% of the screen; high: 72 px from the top. The handle
+  // drags it (one finger, a pull past the ends gives less and less); a flick goes
+  // where it points (SceneSheet.snap). The dock and the hint ride above the sheet.
+  function placeSceneSheet(top, animate) {
+    sceneSheetEl.classList.toggle('is-settling', !!animate);
+    sceneSheetEl.style.top = top + 'px';
+    const free = window.innerHeight - top;
+    document.getElementById('sceneDock').style.bottom = (free + 10) + 'px';
+    sceneHint.style.bottom = (free + 66) + 'px';
+  }
+  function setSceneSheet(height) {
+    sceneSheet.height = height === 'high' ? 'high' : 'low';
+    document.body.classList.toggle('scene-sheet-high', sceneSheet.height === 'high');
+    if (!scenePhone.matches) { sceneSheetEl.style.top = ''; document.getElementById('sceneDock').style.bottom = ''; sceneHint.style.bottom = ''; return; }
+    placeSceneSheet(sceneSheetTops()[sceneSheet.height], true);
+  }
+  (function sceneSheetDrag() {
+    const grab = document.getElementById('sceneSheetGrab');
+    let pointer = null, startY = 0, startTop = 0, samples = [];
+    grab.addEventListener('pointerdown', e => {
+      if (!scenePhone.matches || pointer !== null) return;
+      pointer = e.pointerId;
+      grab.setPointerCapture(pointer);
+      startY = e.clientY;
+      startTop = sceneSheetEl.getBoundingClientRect().top;
+      samples = [{ y: e.clientY, t: e.timeStamp }];
+      sceneSheet.dragging = true;
+    });
+    grab.addEventListener('pointermove', e => {
+      if (e.pointerId !== pointer) return;
+      const { low, high } = sceneSheetTops();
+      let top = startTop + e.clientY - startY;
+      // past the ends: friction, not a wall
+      if (top < high) top = high - Math.sqrt(high - top) * 3;
+      if (top > low) top = low + Math.sqrt(top - low) * 3;
+      placeSceneSheet(Math.round(top), false);
+      samples.push({ y: e.clientY, t: e.timeStamp });
+      if (samples.length > 5) samples.shift();
+    });
+    const release = e => {
+      if (e.pointerId !== pointer) return;
+      pointer = null;
+      sceneSheet.dragging = false;
+      const first = samples[0], last = samples[samples.length - 1];
+      const velocity = last.t > first.t ? (last.y - first.y) / (last.t - first.t) : 0;
+      setSceneSheet(SceneSheet.snap({ y: sceneSheetEl.getBoundingClientRect().top, velocity, ...sceneSheetTops() }));
+    };
+    grab.addEventListener('pointerup', release);
+    grab.addEventListener('pointercancel', release);
+  })();
+  sceneSheetEl.addEventListener('transitionend', e => {
+    if (e.target === sceneSheetEl && e.propertyName === 'top') { sceneSheetEl.classList.remove('is-settling'); updateSceneInsets(); }
+  });
+  // A size field: the sheet goes high and the field stands clear of the bottom row
+  // and of the keyboard (visualViewport is the part the keyboard leaves).
+  document.getElementById('stepViewport').addEventListener('focusin', e => {
+    if (!scenePhone.matches || !e.target.matches('input, select, textarea')) return;
+    const field = e.target;
+    if (sceneSheet.height !== 'high') setSceneSheet('high');
+    setTimeout(() => {
+      const viewport = document.getElementById('stepViewport');
+      const vv = window.visualViewport;
+      const seen = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      const nav = document.getElementById('stepNav').getBoundingClientRect();
+      const limit = Math.min(seen, nav.top) - 12;
+      const box = field.getBoundingClientRect();
+      const viewTop = viewport.getBoundingClientRect().top + 8;
+      if (box.bottom > limit) viewport.scrollTop += box.bottom - limit;
+      else if (box.top < viewTop) viewport.scrollTop -= viewTop - box.top;
+    }, 340);
+  });
+  // The price on the bottom row opens «Из чего цена».
+  document.getElementById('sceneCost').addEventListener('click', e => {
+    if (!scenePhone.matches || e.target.closest('#sceneCostMore, a, button')) return;
+    sceneCostToggle.click();
+  });
+  scenePhone.addEventListener('change', () => setSceneSheet(sceneSheet.height));
+  window.addEventListener('resize', () => { if (scenePhone.matches && !sceneSheet.dragging) placeSceneSheet(sceneSheetTops()[sceneSheet.height], false); });
+  setSceneSheet(sceneSheet.height);
 
   // The one recalculation entry point every input calls. It renders the
   // persistent summary exactly as before and keeps the resulting snapshot
