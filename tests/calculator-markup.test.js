@@ -996,3 +996,15 @@ test('«Сцена»: the stone window (the site\'s) gets its own dark colours h
   assert.match(win, /--surface: #1/, 'a dark surface');
   assert.match(sceneRule('body.scene .stone-view .stone-view-step'), /background: rgba\(14, 17, 15/);
 });
+
+test('«Сцена» step change: the panel keeps its size, the old step leaves, the new one slides in from its side, the rail fills', () => {
+  const fn = sceneFn('sceneStepSwap');
+  assert.match(fn, /fromEl\.animate\(/);
+  assert.match(fn, /toEl\.animate\(/);
+  assert.match(fn, /stepViewportEl\.scrollTop = 0/);
+  assert.match(fn, /reducedMotion\.matches/);
+  assert.match(fn, /setTimeout\(finish, 700\)/, 'never stuck waiting for an animation');
+  assert.match(sceneFn('applyStep'), /document\.body\.classList\.contains\('scene'\)\) \{\n\s*stepTransitionInFlight = true;\n\s*sceneStepSwap\(fromEl, activeSection, transitionDirection/);
+  assert.match(sceneRule('.scene-rail-seg::after'), /transform: scaleX\(0\)/);
+  assert.match(sceneRule('.scene-rail-item.is-active .scene-rail-seg::after'), /transform: scaleX\(1\)/);
+});

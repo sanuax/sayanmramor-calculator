@@ -1610,10 +1610,16 @@
   .scene-rail { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .scene-rail-item { flex: 1; min-width: 0; }
   .scene-rail-seg { display: block; width: 100%; height: 18px; padding: 7px 0; margin: 0; border: 0; background: none; cursor: pointer; }
-  .scene-rail-seg::before { content: ''; display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); transition: background-color 200ms ease; }
-  .scene-rail-item.is-done .scene-rail-seg::before { background: rgba(169, 209, 194, 0.5); }
-  .scene-rail-item.is-active .scene-rail-seg::before { background: linear-gradient(90deg, #a9d1c2, #6f9f8d); }
-  .scene-rail-item:not(.is-active) .scene-rail-seg:not(:disabled):hover::before { background: rgba(169, 209, 194, 0.75); }
+  .scene-rail-seg { position: relative; }
+  .scene-rail-seg::before { content: ''; display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+  /* the fill grows along the segment as a step is reached and fades to «done» */
+  .scene-rail-seg::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: rgba(169, 209, 194, 0.5);
+    transform: scaleX(0); transform-origin: left center; transition: transform 380ms cubic-bezier(0.23, 1, 0.32, 1), background-color 240ms ease;
+  }
+  .scene-rail-item.is-done .scene-rail-seg::after { transform: scaleX(1); }
+  .scene-rail-item.is-active .scene-rail-seg::after { transform: scaleX(1); background: #a9d1c2; }
+  .scene-rail-item:not(.is-active) .scene-rail-seg:not(:disabled):hover::after { transform: scaleX(1); background: rgba(169, 209, 194, 0.75); }
   .scene-rail-seg:disabled { cursor: default; }
   .scene-rail-seg:focus-visible { outline: 2px solid var(--scene-accent); outline-offset: 2px; border-radius: 4px; }
   .scene-next-to { display: none; }
@@ -4599,6 +4605,11 @@
       if (!enteringResult) bringStepIntoView();
     }
 
+    if (transitionDirection && activeSection && fromEl && fromEl !== activeSection && document.body.classList.contains('scene')) {
+      stepTransitionInFlight = true;
+      sceneStepSwap(fromEl, activeSection, transitionDirection, () => { stepTransitionInFlight = false; });
+      return;
+    }
     if (transitionDirection && activeSection && fromEl && fromEl !== activeSection) {
       stepTransitionInFlight = true;
       TransitionLayer.crossfade({
@@ -4616,6 +4627,33 @@
     if (!stepTransitionInFlight) {
       stepSections.forEach(el => { el.style.display = (el === activeSection) ? '' : 'none'; });
     }
+  }
+
+  // «Сцена»: a step change inside the panel. The panel keeps its size (nothing under it
+  // moves); the old step leaves quickly with a short slide back, the panel scrolls to the
+  // top, and the new step slides in from the side it lies on (Далее: from the right).
+  // Web Animations: no inline styles left behind; a timer makes sure it always ends.
+  function sceneStepSwap(fromEl, toEl, direction, done) {
+    const dx = direction === 'backward' ? -1 : 1;
+    const ease = 'cubic-bezier(0.23, 1, 0.32, 1)';
+    let shown = false, ended = false;
+    const show = () => {
+      if (shown) return;
+      shown = true;
+      fromEl.style.display = 'none';
+      toEl.style.display = '';
+      stepViewportEl.scrollTop = 0;
+    };
+    const finish = () => { if (ended) return; ended = true; show(); done(); };
+    if (reducedMotion.matches || !toEl.animate) { finish(); return; }
+    setTimeout(finish, 700);
+    const out = fromEl.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(' + (-14 * dx) + 'px)' }], { duration: 140, easing: ease });
+    out.oncancel = finish;
+    out.onfinish = () => {
+      show();
+      const into = toEl.animate([{ opacity: 0, transform: 'translateX(' + (22 * dx) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
+      into.onfinish = into.oncancel = finish;
+    };
   }
 
   // calculate() always calls this (never a direction) -- see applyStep()'s
