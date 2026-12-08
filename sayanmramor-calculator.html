@@ -1726,6 +1726,87 @@
   @media (prefers-reduced-motion: reduce) {
     .scene-pill, .scene-round, .scene-cost-toggle, body.scene .scene-dock .viewer-controls button, body.scene .scene-actions .viewer-ar { transition: none; }
   }
+  /* «Камень»: search, the kinds, photos three in a row; the old field and preview hide. */
+  .scene-stones { display: none; }
+  body.scene .scene-stones { display: block; }
+  body.scene #materialField, body.scene .material-preview { display: none; }
+  .scene-stone-tools { display: flex; gap: 8px; margin-bottom: 12px; }
+  .scene-stone-search {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); color: var(--muted);
+  }
+  .scene-stone-search:focus-within { border-color: rgba(169, 209, 194, 0.55); }
+  body.scene .scene-stone-search input[type="search"] {
+    flex: 1; width: auto; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+    background: none; color: var(--ink); font: 400 14.5px/1.2 var(--font); letter-spacing: 0; outline: none; -webkit-appearance: none; appearance: none;
+  }
+  body.scene .scene-stone-search input[type="search"]::placeholder { color: var(--muted); font-weight: 400; }
+  .scene-stone-all {
+    flex: none; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 14px; border-radius: 14px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.08); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer;
+    transition: transform 160ms var(--scene-ease), background-color 160ms ease;
+  }
+  .scene-stone-all:hover { background: rgba(255, 255, 255, 0.1); }
+  .scene-stone-all:active, .scene-kind:active { transform: scale(0.97); }
+  .scene-stone-kinds { display: flex; gap: 6px; margin: 0 -24px 14px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
+  .scene-stone-kinds::-webkit-scrollbar { display: none; }
+  .scene-kind {
+    flex: none; height: 32px; padding: 0 13px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.1); background: none;
+    color: #c9cbc4; font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--scene-ease), background-color 160ms ease;
+  }
+  .scene-kind:hover { background: rgba(255, 255, 255, 0.06); }
+  .scene-kind[aria-pressed="true"] { background: #e9e7e1; border-color: #e9e7e1; color: #151917; font-weight: 600; }
+  .scene-stone-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+  .scene-stone { position: relative; min-width: 0; }
+  .scene-stone-pick { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .scene-stone-photo {
+    display: block; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #2a302c;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: box-shadow 160ms ease, transform 160ms var(--scene-ease);
+  }
+  .scene-stone-pick:active .scene-stone-photo { transform: scale(0.97); }
+  .scene-stone-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .scene-stone.is-selected .scene-stone-photo { box-shadow: inset 0 0 0 2px var(--scene-accent), 0 0 0 1px var(--scene-accent); }
+  .scene-stone-name { display: block; margin-top: 7px; font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scene-stone-kind { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scene-stone-tick {
+    position: absolute; top: 7px; right: 7px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--scene-accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); opacity: 0; transform: scale(0.9);
+    transition: opacity 160ms ease, transform 200ms var(--scene-ease); pointer-events: none;
+  }
+  .scene-stone-tick svg { width: 14px; height: 14px; fill: none; stroke: #13201b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .scene-stone.is-selected .scene-stone-tick { opacity: 1; transform: none; }
+  .scene-stone-open {
+    position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; border-radius: 9px; padding: 0; display: grid; place-items: center;
+    border: 0; background: rgba(15, 18, 16, 0.55); color: #fff; cursor: pointer; opacity: 0; transition: opacity 160ms ease;
+  }
+  .scene-stone-open svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .scene-stone:hover .scene-stone-open, .scene-stone-open:focus-visible { opacity: 1; }
+  @media (hover: none) { .scene-stone-open { opacity: 1; } }
+  .scene-stone-empty { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .scene-stone-more { height: 1px; }
+  .scene-stone-more[hidden] { display: none; }
+  body.scene .scene-stones ~ .stone-texture-note { margin-top: 18px; }
+
+  /* The picker window («Все фильтры») in the dark: the same filters, dark glass. */
+  body.scene .picker-overlay {
+    --pick-ink: #e9e7e1; --pick-muted: #a3a89f; --pick-line: rgba(255, 255, 255, 0.1); --pick-fill: rgba(255, 255, 255, 0.06);
+    --pick-tile: #262b28; --pick-accent: #33644f; background: #0f1311; color: var(--pick-ink);
+  }
+  body.scene .picker-chrome::before {
+    background: rgba(24, 28, 26, 0.78); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08), 0 10px 34px rgba(0, 0, 0, 0.38);
+  }
+  body.scene #pickerSearch { background: rgba(255, 255, 255, 0.07); color: var(--pick-ink); }
+  body.scene #pickerClose { color: var(--pick-ink); background: rgba(255, 255, 255, 0.07); }
+  body.scene .filter-dropdown-btn { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); color: #c9cbc4; }
+  body.scene .filter-dropdown-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--pick-ink); }
+  body.scene .sort-btn.active { background: #e9e7e1; color: #151917; box-shadow: none; }
+  body.scene .stone-card-price { color: var(--scene-accent); }
+  body.scene .filter-dropdown-panel {
+    background: #1b201d; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.6);
+  }
+
   .scene-sheet-grab, .scene-chip-sub { display: none; }
 
   /* A phone: the steps in a sheet over the 3D (two heights, scene-sheet.js), the price
@@ -1990,7 +2071,7 @@
     </section>
 
     <section class="step" data-step-id="material" style="display:none">
-      <div class="step-head"><span class="step-num">3</span><h2 class="step-title">Материал</h2></div>
+      <div class="step-head"><span class="step-num">3</span><h2 class="step-title">Камень</h2></div>
       <p class="step-sub">Выберите камень из каталога компании.</p>
       <div class="field">
         <label id="materialLabel" for="materialField" class="visually-hidden-label">Материал</label>
@@ -2009,6 +2090,18 @@
            Скрыт, пока ничего не выбрано; hardness_category сюда сознательно
            не попадает -- это ставка/классификация, а не факт о камне для
            клиента. -->
+      <!-- «Сцена» (2026-12-08): the stones right in the step, three in a row, in batches as
+           the panel scrolls (stone-grid.js); «Все фильтры» opens the picker window. -->
+      <div class="scene-stones">
+        <div class="scene-stone-tools">
+          <label class="scene-stone-search"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="sceneStoneSearch" placeholder="Найти камень" autocomplete="off" aria-label="Поиск камня"></label>
+          <button type="button" class="scene-stone-all" id="sceneStoneAll"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Все фильтры</button>
+        </div>
+        <div class="scene-stone-kinds" id="sceneStoneKinds" role="group" aria-label="Вид камня"></div>
+        <div class="scene-stone-grid" id="sceneStoneGrid"></div>
+        <p class="scene-stone-empty" id="sceneStoneEmpty" hidden>Ничего не нашлось. Попробуйте другое название или «Все фильтры».</p>
+        <div class="scene-stone-more" id="sceneStoneMore" aria-hidden="true"></div>
+      </div>
       <div class="material-preview" id="materialPreview" hidden>
         <div class="material-preview-image"><img id="materialPreviewImg" alt=""></div>
         <div class="material-preview-info">
@@ -2708,7 +2801,7 @@
 <script src="price-filter.js?v=9dde617f"></script>
 <script src="/sayanmramor-site/js/picks.js"></script>
 <script src="/sayanmramor-site/js/stone-view.js"></script>
-<script src="material-picker.js?v=9994a60e"></script>
+<script src="material-picker.js?v=0dc27825"></script>
 <script src="product-types.js?v=1f49bda8"></script>
 <script src="rate-catalog.js?v=0352cf34"></script>
 <script src="facade-model.js?v=38b99136"></script>
@@ -2719,6 +2812,7 @@
 <script src="result-model.js?v=e49508cd"></script>
 <!-- Long words in the option cards break with a hyphen in any browser (2026-11-16): soft-hyphen.js. -->
 <!-- The «Сцена» phone sheet: where a let-go sheet settles, how high a step opens it (2026-12-08). -->
+<script src="stone-grid.js?v=767d1d93"></script>
 <script src="scene-sheet.js?v=76771ee3"></script>
 <script src="soft-hyphen.js?v=8fe91a8b"></script>
 <script>SoftHyphen.watch(document);</script>
@@ -3443,6 +3537,9 @@
   const sceneSheet = { height: 'low', dragging: false };
   // The view's own step names (step-engine.js STEP_LABELS stay as they are).
   const SCENE_STEP_LABELS = { material: 'Камень' };
+  // The stone grid's catalogue and its search / kind / how many are shown.
+  let sceneStones = [];
+  const sceneStoneState = { query: '', category: '', shown: StoneGrid.BATCH, pinned: null };
   const sceneSheetEl = document.querySelector('.configurator-main');
   const sceneSheetTops = () => ({ low: Math.round(window.innerHeight * 0.52), high: 72 });
   // «* Расчёт указан для объектов ...»: shown only under a real price (its text ends with the asterisk).
@@ -3873,7 +3970,8 @@
   // -- the link carries only what the client changed from that.
   // The hidden step-count / facade-quantity only mirror their visible fields
   // (stepCountInput, facadeQtyInput) and are left out: a shorter link.
-  const PASSPORT_MIRRORS = ['step-count', 'facade-quantity'];
+  // The «Сцена» stone search (sceneStoneSearch) only filters the grid: not a choice.
+  const PASSPORT_MIRRORS = ['step-count', 'facade-quantity', 'sceneStoneSearch'];
   function passportFieldControls() {
     return Array.from(document.querySelectorAll('.configurator .step:not([data-step-id="review"])'))
       .flatMap(step => Array.from(step.querySelectorAll('input[id], select[id], textarea[id]')))
@@ -3901,6 +3999,8 @@
       (data.stones || []).forEach(stone => { STONES_BY_ID[stone.id] = stone; });
       MaterialPicker.applyTones(data.stones || [], stoneIndex);
       picker = MaterialPicker.init({ stones: data.stones || [], onSelect: handleMaterialSelected });
+      sceneStones = data.stones || [];
+      renderSceneStoneKinds();
       materialField.disabled = false;
       materialFieldText.textContent = 'Выберите камень';
       DATA_LOADED = true;
@@ -3942,6 +4042,7 @@
       materialFieldThumb.hidden = true;
     }
     updateMaterialPreview(stone);
+    markSceneStones();
     calculate();
   }
 
@@ -4272,6 +4373,7 @@
     const previousStepId = currentStepId;
     currentStepId = StepEngine.resolveCurrentStep(productKey, desiredStepId);
     if (currentStepId !== previousStepId) setSceneSheet(SceneSheet.stepHeight(currentStepId));
+    if (currentStepId === 'material' && previousStepId !== 'material') renderSceneStones(true);
 
     const progress = StepEngine.buildProgress(productKey, currentStepId, isCurrentStepDataValid);
     stepProgressEl.style.display = '';
@@ -5186,6 +5288,112 @@
   scenePhone.addEventListener('change', () => setSceneSheet(sceneSheet.height));
   window.addEventListener('resize', () => { if (scenePhone.matches && !sceneSheet.dragging) placeSceneSheet(sceneSheetTops()[sceneSheet.height], false); });
   setSceneSheet(sceneSheet.height);
+
+  // ---- «Сцена»: the stones as a grid in the stone step (stone-grid.js). A tap on a photo
+  // chooses the stone (handleMaterialSelected, as in the picker); the corner button opens
+  // it large in the site's stone window. The chosen stone comes first when the step opens
+  // or the filter changes, never under the finger.
+  const sceneStoneGrid = document.getElementById('sceneStoneGrid');
+  const sceneStoneMore = document.getElementById('sceneStoneMore');
+  const sceneStoneAll = document.getElementById('sceneStoneAll');
+  function sceneStoneQuery(shown) {
+    return { stones: sceneStones, query: sceneStoneState.query, category: sceneStoneState.category, shown, selectedId: sceneStoneState.pinned };
+  }
+  function sceneStoneCard(stone) {
+    const card = document.createElement('div');
+    card.className = 'scene-stone';
+    card.dataset.id = stone.id;
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'scene-stone-pick';
+    const photo = document.createElement('span');
+    photo.className = 'scene-stone-photo';
+    if (stone.image) {
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.alt = '';
+      img.src = 'data/' + stone.image;
+      img.addEventListener('error', () => img.remove());
+      photo.appendChild(img);
+    }
+    const name = document.createElement('span');
+    name.className = 'scene-stone-name';
+    name.textContent = stone.name;
+    const kind = document.createElement('span');
+    kind.className = 'scene-stone-kind';
+    kind.textContent = stone.available === false ? 'Нет в наличии' : (stone.category_label_ru || '');
+    pick.append(photo, name, kind);
+    pick.addEventListener('click', () => handleMaterialSelected(stone.id));
+    const tick = document.createElement('span');
+    tick.className = 'scene-stone-tick';
+    tick.setAttribute('aria-hidden', 'true');
+    tick.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.6 2.5L12 5.5"/></svg>';
+    card.append(pick, tick);
+    if (stone.image) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'scene-stone-open';
+      open.setAttribute('aria-haspopup', 'dialog');
+      open.setAttribute('aria-label', 'Открыть крупно: ' + stone.name);
+      open.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg>';
+      open.addEventListener('click', e => {
+        if (picker) picker.openStone(stone, e.detail === 0, () => StoneGrid.page(sceneStoneQuery(Infinity)).items);
+      });
+      card.appendChild(open);
+    }
+    return card;
+  }
+  function renderSceneStones(fresh) {
+    if (!sceneStones.length) return;
+    if (fresh) {
+      sceneStoneState.pinned = selectedStoneId;
+      sceneStoneState.shown = StoneGrid.BATCH;
+    }
+    const { items, more } = StoneGrid.page(sceneStoneQuery(sceneStoneState.shown));
+    const kept = new Map(Array.from(sceneStoneGrid.children, card => [card.dataset.id, card]));
+    sceneStoneGrid.replaceChildren(...items.map(stone => kept.get(stone.id) || sceneStoneCard(stone)));
+    document.getElementById('sceneStoneEmpty').hidden = items.length > 0;
+    sceneStoneMore.hidden = !more;
+    markSceneStones();
+    if (fresh) document.getElementById('stepViewport').scrollTop = 0;
+  }
+  function renderSceneStoneKinds() {
+    const row = document.getElementById('sceneStoneKinds');
+    row.replaceChildren(...StoneGrid.kinds(sceneStones).map(kind => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scene-kind';
+      btn.textContent = kind.label;
+      btn.dataset.kind = kind.key;
+      btn.setAttribute('aria-pressed', String(kind.key === sceneStoneState.category));
+      btn.addEventListener('click', () => {
+        sceneStoneState.category = kind.key;
+        row.querySelectorAll('.scene-kind').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+        renderSceneStones(true);
+      });
+      return btn;
+    }));
+  }
+  function markSceneStones() {
+    Array.prototype.forEach.call(document.getElementById('sceneStoneGrid').children, card => {
+      const on = card.dataset.id === selectedStoneId;
+      card.classList.toggle('is-selected', on);
+      card.firstElementChild.setAttribute('aria-pressed', String(on));
+    });
+  }
+  let sceneStoneTyping = 0;
+  document.getElementById('sceneStoneSearch').addEventListener('input', e => {
+    clearTimeout(sceneStoneTyping);
+    sceneStoneTyping = setTimeout(() => { sceneStoneState.query = e.target.value; renderSceneStones(true); }, 140);
+  });
+  sceneStoneAll.addEventListener('click', () => { if (picker) picker.open(); });
+  if (window.IntersectionObserver) {
+    new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting) || sceneStoneMore.hidden) return;
+      sceneStoneState.shown += StoneGrid.BATCH;
+      renderSceneStones(false);
+    }, { root: document.getElementById('stepViewport'), rootMargin: '0px 0px 480px 0px' }).observe(sceneStoneMore);
+  }
 
   // The one recalculation entry point every input calls. It renders the
   // persistent summary exactly as before and keeps the resulting snapshot

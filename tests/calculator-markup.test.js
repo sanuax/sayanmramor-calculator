@@ -606,7 +606,7 @@ test('stone card: a tap on the photo chooses the stone; the photo opens large on
   assert.match(block, /e\.stopPropagation\(\);\s*if \(openStone\(stone, e\.detail === 0\)\) return;\s*lightboxImg\.src = img\.src;\s*lightboxOverlay\.hidden = false;/);
   assert.match(block, /aria-label', 'Открыть крупно: ' \+ stone\.name/);
   // The window turns through the stones as the picker shows them; its button chooses, as a press on the card does.
-  assert.match(picker, /StoneView\.create\(\{\s*list: \(\) => filteredList\.map\(forView\),\s*action: \{ label: 'Выбрать этот камень', choose: s => \{ stoneView\.close\(\); onSelect\(s\.id\); close\(\); \} \},\s*offer: false,/);
+  assert.match(picker, /StoneView\.create\(\{\s*list: \(\) => \(viewList \? viewList\(\) : filteredList\)\.map\(forView\),\s*action: \{ label: 'Выбрать этот камень', choose: s => \{ stoneView\.close\(\); onSelect\(s\.id\); close\(\); \} \},\s*offer: false,/);
   assert.match(picker, /if \(stoneView && stoneView\.isOpen\(\)\) return;/, 'Esc closes the stone window, not the picker under it');
   assert.match(html, /<link rel="stylesheet" href="\/sayanmramor-site\/css\/stone-view\.css">/);
   assert.match(html, /<script src="\/sayanmramor-site\/js\/stone-view\.js"><\/script>\s*<script src="material-picker\.js/);

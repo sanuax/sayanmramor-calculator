@@ -350,6 +350,7 @@
     const StoneView = typeof window !== 'undefined' ? window.StoneView : null;
     let stoneView = null;
     const viewed = new Map();   // one view-shaped stone per stone, so turning finds the same object
+    let viewList = null;        // the stones the window turns through: the grid's («Сцена») or this picker's
     function forView(stone) {
       if (!viewed.has(stone.id)) {
         const price = shownPrice(stone);
@@ -365,11 +366,12 @@
       }
       return viewed.get(stone.id);
     }
-    function openStone(stone, viaKeys) {
+    function openStone(stone, viaKeys, list) {
       if (!StoneView || !StoneView.canView()) return false;
+      viewList = list || null;
       if (!stoneView) {
         stoneView = StoneView.create({
-          list: () => filteredList.map(forView),
+          list: () => (viewList ? viewList() : filteredList).map(forView),
           action: { label: 'Выбрать этот камень', choose: s => { stoneView.close(); onSelect(s.id); close(); } },
           offer: false,
         });
@@ -600,7 +602,8 @@
       else overlay.focus({ preventScroll: true });
     }
 
-    return { open, close };
+    // The stone, large, from outside the picker (the «Сцена» grid): list() gives the stones to turn through.
+    return { open, close, openStone };
   }
 
   return {
