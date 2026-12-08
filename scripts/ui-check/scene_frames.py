@@ -26,6 +26,8 @@ def shots(use_base):
         pg = b.new_page(viewport={'width': 1280, 'height': 860})
         if use_base: pg.route('**/sayanmramor-calculator/**', from_base)
         pg.goto(URL); pg.wait_for_timeout(5000)
+        if not use_base:  # the 3D itself, without the «Сцена» glass around it
+            pg.evaluate("() => { document.body.classList.remove('scene'); window.dispatchEvent(new Event('resize')); }"); pg.wait_for_timeout(1500)
         for sel, v in (('#width', '600'), ('#length', '3000')):
             pg.evaluate("([s, v]) => { const i = document.querySelector(s); i.value = v; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})); }", [sel, v])
         pg.evaluate("() => matchMedia('(prefers-reduced-motion: reduce)')")
@@ -38,4 +40,4 @@ def shots(use_base):
 if __name__ == "__main__":
   a = shots(True); bb = shots(False)
   for i, (x, y) in enumerate(zip(a, bb)):
-      d = ImageChops.difference(x, y); print(i, x.size, 'diff bbox', d.getbbox(), 'max', max(d.getextrema(), key=lambda e: e[1]))
+      d = ImageChops.difference(x, y); print(i, x.size, y.size, 'diff bbox', d.getbbox(), 'max', max(d.getextrema(), key=lambda e: e[1]))

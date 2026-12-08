@@ -777,3 +777,67 @@ test('the page names the stone and the piece for the fitting window', () => {
   assert.match(body, /STONES_BY_ID\[selectedStoneId\]/);
   assert.match(body, /PRODUCTS\[selectedProductKey\]/);
 });
+
+// «Сцена» (2026-12-08, the owner's pick «А «Сцена»», spec
+// docs/superpowers/specs/2026-12-08-calculator-scene-design.md): the 3D fills the
+// screen, the steps, the price and the views lie on it as glass.
+const sceneCss = () => html.slice(html.indexOf('/* ===== «Сцена»'), html.lastIndexOf('</style>'));
+const sceneRule = sel => { const css = sceneCss(); const i = css.indexOf('\n  ' + sel + ' {'); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
+const inside = (openTag, ids) => {
+  const start = html.indexOf(openTag);
+  assert.ok(start > 0, openTag);
+  const tag = openTag.match(/^<(\w+)/)[1];
+  let depth = 0, at = start, end = -1;
+  const re = new RegExp('<(/?)' + tag + '\b', 'g');
+  re.lastIndex = start;
+  for (let m; (m = re.exec(html));) { depth += m[1] ? -1 : 1; if (!depth) { end = m.index; break; } at = m.index; }
+  const part = html.slice(start, end);
+  ids.forEach(id => assert.ok(part.includes(id), id + ' inside ' + openTag));
+};
+
+test('«Сцена»: every piece stands inside its glass, the page keeps its h1 for search and screen readers', () => {
+  assert.match(html, /<body class="scene">/);
+  inside('<div class="scene-top"', ['id="sceneProductChip"', 'id="sceneStoneChip"', 'id="sceneMenuBtn"', 'id="sceneMenu"', 'САЯНМРАМОР']);
+  inside('<div class="configurator-main scene-panel scene-glass"', ['id="stepProgress"', 'id="stepViewport"', 'id="stepNav"']);
+  inside('<div class="summary-info scene-cost scene-glass"', ['id="priceOut"', 'id="warningOut"', 'id="sceneCostToggle"', 'id="breakdown"', 'id="remainderOut"', 'id="infoBlock"', 'id="priceRegionNote"', 'id="updatedAtOut"', 'id="ctaBtn"']);
+  inside('<div class="scene-dock scene-glass"', ['data-view="iso"', 'id="viewerEdge"', 'id="viewerDims"', 'id="viewerReset"', 'data-room="studio"', 'data-room="evening"', 'id="viewerFacades"']);
+  inside('<div class="scene-actions"', ['id="viewerAr"', 'id="viewerPhoto"']);
+  assert.match(html, /<h1[^>]*>/);
+  assert.match(sceneCss(), /body\.scene \.wrap > h1[^{]*\{[^}]*clip-path: inset\(50%\)/);
+});
+
+test('«Сцена»: the 3D is fixed under everything, the glass is the photo window\'s, the panel 404px', () => {
+  const stage = sceneRule('body.scene .configurator-columns .viewer-canvas-wrap');
+  assert.match(stage, /position: fixed/);
+  assert.match(stage, /inset: 0/);
+  assert.match(sceneRule('body.scene .viewer-panel[hidden]'), /display: none/);
+  assert.match(sceneRule('.scene-glass'), /backdrop-filter: blur\(22px\) saturate\(1\.5\)/);
+  assert.match(sceneCss(), /--scene-panel-w: 404px/);
+  assert.match(sceneRule('body.scene .configurator-main.scene-panel'), /width: var\(--scene-panel-w\)/);
+  assert.match(sceneRule('body.scene .configurator-columns.is-result .scene-cost'), /display: none/);
+  assert.match(sceneCss(), /prefers-reduced-transparency: reduce/);
+  assert.match(sceneCss(), /scale\(0\.97\)/);
+});
+
+test('«Сцена»: the 3D frames the part the glass leaves free, and follows the panel\'s size', () => {
+  const start = html.indexOf('function updateSceneInsets(');
+  assert.ok(start > 0);
+  const body = html.slice(start, html.indexOf('\n  }\n', start));
+  assert.match(body, /ThreeScene\.setFocusInsets\(/);
+  assert.match(html, /new ResizeObserver\(\(\) => updateSceneInsets\(\)\)/);
+  assert.match(html, /sceneRo\.observe\(document\.querySelector\('\.configurator-main'\)\)/);
+});
+
+test('«Сцена»: no WebGL shows the stone photo and says so; the hint goes after the first touch', () => {
+  assert.match(html, /<div class="scene-nogl" id="sceneNoGl"><p>3D недоступно на этом устройстве<\/p><\/div>/);
+  assert.match(html, /document\.body\.classList\.add\('scene-no-3d'\)/);
+  assert.match(html, /Крутите изделие пальцем или мышью, колесо приближает/);
+  assert.match(html, /addEventListener\('pointerdown', \(\) => \{ sceneHint\.hidden = true; \}, \{ once: true \}\)/);
+});
+
+test('«Сцена»: the new copy keeps the short dash only', () => {
+  const blocks = [sceneCss()].concat(['scene-top', 'scene-cost', 'scene-dock', 'scene-hint', 'scene-nogl'].map(c => {
+    const i = html.indexOf('class="' + c); return html.slice(i, i + 1500);
+  }));
+  blocks.forEach(b => assert.ok(!b.includes(' — '), 'a long dash in the scene copy'));
+});

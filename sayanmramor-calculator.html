@@ -1486,9 +1486,203 @@
      menu button stays inside the capsule. */
   @media (max-width: 400px) { .site-header .site-logo { font-size: 14px; letter-spacing: 0.1em; } }
   @media (max-width: 340px) { .site-header .site-logo { font-size: 11.5px; letter-spacing: 0.06em; } }
+  /* ===== «Сцена» (2026-12-08, the owner's pick of two concepts, concept in
+     docs/superpowers/specs/2026-12-08-calculator-scene/): the 3D fills the
+     screen, everything else lies on it as glass, in the look of the photo
+     fitting window («Студия», visualizer/photo-fit.js). The page's own tokens
+     turn dark here, so the steps' cards, fields and buttons follow. ===== */
+  body.scene {
+    --ink: #e9e7e1;
+    --muted: #a3a89f;
+    --line: rgba(255, 255, 255, 0.1);
+    --page: #0c0f0d;
+    --card: rgba(255, 255, 255, 0.05);
+    --card-hover: rgba(255, 255, 255, 0.08);
+    --accent-soft: rgba(127, 166, 152, 0.2);
+    --accent-ink: #cfe6dc;
+    --scene-glass: rgba(28, 33, 30, 0.62);
+    --scene-deep: rgba(24, 28, 26, 0.78);
+    --scene-accent: #a9d1c2;
+    --scene-warm: #f0a77f;
+    --scene-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --scene-panel-w: 404px;
+    --scene-top: 82px;
+    background: radial-gradient(120% 90% at 30% 20%, #1a1f1c, #0c0f0d 70%) fixed;
+    color: var(--ink);
+    padding-bottom: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body.scene select option { color: #1c1d1b; }
+  body.scene .site-header { display: none; }
+  body.scene .wrap { max-width: none; padding: 0; }
+  body.scene .wrap > h1, body.scene .wrap > .subtitle, body.scene .summary-title {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+  }
+  .scene-glass {
+    background: var(--scene-glass);
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 34px rgba(0, 0, 0, 0.38);
+  }
+  .scene-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* The stage: the 3D under everything, with a shade at the top and the
+     bottom so the glass reads over the light «Студия» and «День». */
+  body.scene .configurator-columns.has-product { display: block; }
+  body.scene .configurator-side, body.scene .summary-block, body.scene .summary-grid, body.scene .summary-3d, body.scene .viewer-panel { display: contents; }
+  body.scene .viewer-panel[hidden] { display: none; }
+  body.scene .configurator-columns .viewer-canvas-wrap {
+    position: fixed; inset: 0; z-index: 0; width: auto; aspect-ratio: auto; max-height: none; min-height: 0; border-radius: 0; background: #151916;
+  }
+  body.scene .viewer-canvas-wrap::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8, 10, 9, 0.5), rgba(8, 10, 9, 0) 16%, rgba(8, 10, 9, 0) 80%, rgba(8, 10, 9, 0.5));
+  }
+  .scene-nogl { display: none; }
+  body.scene.scene-no-3d:has(.configurator-columns.has-product) .scene-nogl {
+    display: grid; place-items: center; position: fixed; inset: 0; z-index: 0; background: #151916 center / cover no-repeat;
+    padding-right: calc(var(--scene-panel-w) + 36px);
+  }
+  .scene-nogl::before { content: ''; position: absolute; inset: 0; background: rgba(10, 12, 11, 0.74); }
+  .scene-nogl p { position: relative; color: #c9cbc4; font-size: 14px; }
+
+  /* The top bar. */
+  .scene-top { position: fixed; z-index: 20; top: 16px; left: 18px; right: 18px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+  .scene-top > * { pointer-events: auto; }
+  .scene-top > .scene-grow { flex: 1; pointer-events: none; }
+  .scene-pill {
+    display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 16px 0 14px; border-radius: 23px; min-width: 0;
+    color: var(--ink); font: 500 13.5px/1 var(--font); text-decoration: none; white-space: nowrap; cursor: pointer;
+    transition: transform 160ms var(--scene-ease);
+  }
+  .scene-pill:active, .scene-round:active { transform: scale(0.97); }
+  .scene-brand { gap: 8px; }
+  .scene-brand b { font: 600 12.5px/1 var(--font-display); letter-spacing: 0.02em; }
+  .scene-brand span { color: var(--muted); font-size: 12.5px; }
+  .scene-chip { padding-left: 7px; max-width: 360px; }
+  .scene-chip[hidden] { display: none; }
+  .scene-chip-thumb { width: 32px; height: 32px; border-radius: 10px; object-fit: cover; background: #e9e6df; flex: none; }
+  .scene-chip-thumb[hidden] { display: none; }
+  .scene-chip-swatch { width: 32px; height: 32px; border-radius: 50%; background: #d6d1c6 center / 300% auto; flex: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 1px 3px rgba(0, 0, 0, 0.4); }
+  .scene-chip-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .scene-chip-name, .scene-chip-meta { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .scene-chip-meta { color: var(--muted); font-size: 12px; }
+  .scene-chip > .scene-ico { color: var(--muted); transition: transform 200ms var(--scene-ease); }
+  .scene-chip[aria-expanded="true"] > .scene-ico { transform: rotate(180deg); }
+  .scene-round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; color: var(--ink); cursor: pointer; transition: transform 160ms var(--scene-ease); }
+  .scene-menu { position: absolute; right: 0; top: 56px; width: 300px; max-height: calc(100dvh - 100px); overflow: auto; border-radius: 20px; padding: 8px; display: flex; flex-direction: column; background: var(--scene-deep); }
+  .scene-menu[hidden] { display: none; }
+  .scene-menu a { padding: 11px 14px; border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .scene-menu a:hover, .scene-menu a:focus-visible { background: rgba(255, 255, 255, 0.07); outline: none; }
+
+  /* «Примерить на фото» and «У себя в комнате»: pills left of «≡». */
+  body.scene .scene-actions { position: fixed; z-index: 21; top: 16px; right: 74px; display: flex; align-items: center; gap: 10px; }
+  body.scene .scene-actions .viewer-ar {
+    width: auto; height: 46px; margin: 0; padding: 0 18px 0 15px; gap: 9px; border-radius: 23px; font-size: 13.5px; color: var(--ink);
+    background: var(--scene-glass); border: 1px solid rgba(255, 255, 255, 0.09);
+    transition: transform 160ms var(--scene-ease);
+  }
+  body.scene .scene-actions .viewer-ar:active { transform: scale(0.97); }
+  body.scene .scene-actions .viewer-ar[hidden] { display: none; }
+  body.scene .scene-actions .viewer-ar-note {
+    position: absolute; top: 56px; right: 0; width: 330px; padding: 12px 14px; border-radius: 16px;
+    background: #1b201d; border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.38);
+  }
+  body.scene .scene-actions .viewer-ar-note[hidden] { display: none; }
+
+  /* The step panel on the right: the track, the step (scrolls), Back/Next. */
+  body.scene .configurator-main.scene-panel {
+    position: fixed; z-index: 10; top: var(--scene-top); right: 18px; bottom: 18px; width: var(--scene-panel-w);
+    border-radius: 26px; display: flex; flex-direction: column; overflow: hidden; background: var(--scene-deep);
+  }
+  body.scene .step-progress { position: static; flex: none; margin: 0; padding: 18px 20px 0; }
+  body.scene .step-progress-list { max-width: none; }
+  body.scene .step-viewport {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 24px 24px;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  }
+  body.scene .step-title { font-family: var(--font-display); font-weight: 500; font-size: 22px; letter-spacing: -0.01em; }
+  body.scene .step-nav { flex: none; max-width: none; margin: 0; padding: 16px 24px 20px; border-top: 1px solid rgba(255, 255, 255, 0.07); gap: 10px; }
+
+  /* The product cards: a glass window; open by itself until a product is
+     chosen, then from the product chip. */
+  body.scene .configurator > .scene-products {
+    position: fixed; z-index: 30; top: var(--scene-top); left: 50%; transform: translateX(-50%);
+    width: min(1000px, calc(100vw - 36px)); max-height: calc(100dvh - var(--scene-top) - 18px); overflow: auto;
+    margin: 0; padding: 22px 24px; border-radius: 26px; background: var(--scene-deep);
+  }
+  body.scene:not(.scene-products-open) .configurator:has(.configurator-columns.has-product) > .scene-products { display: none; }
+
+  /* The price card, top left. */
+  body.scene .configurator-columns .scene-cost {
+    position: fixed; z-index: 10; top: var(--scene-top); left: 18px; width: 300px; max-height: calc(100dvh - var(--scene-top) - 110px); overflow: auto;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 18px 20px 16px; border-radius: 22px;
+  }
+  body.scene .configurator-columns.is-result .scene-cost { display: none; }
+  body.scene .scene-cost .result-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  body.scene .scene-cost .result-price { font: 500 30px/1.1 var(--font-display); letter-spacing: -0.02em; color: #fff; font-variant-numeric: tabular-nums; margin: 0; min-height: 0; }
+  body.scene .scene-cost .result-price.placeholder { font: 500 14px/1.45 var(--font); letter-spacing: 0; color: #c9cbc4; }
+  body.scene .scene-cost .warning-box { margin: 0; color: var(--scene-warm); background: rgba(240, 167, 127, 0.1); border-color: rgba(240, 167, 127, 0.35); }
+  .scene-cost-toggle {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 14px; border-radius: 12px;
+    background: none; border: 1px solid rgba(255, 255, 255, 0.12); color: var(--ink); font-size: 13px; cursor: pointer; transition: transform 160ms var(--scene-ease);
+  }
+  .scene-cost-toggle:active { transform: scale(0.97); }
+  .scene-cost-toggle .scene-ico { width: 16px; height: 16px; color: var(--muted); transition: transform 200ms var(--scene-ease); }
+  .scene-cost-toggle[aria-expanded="true"] .scene-ico { transform: rotate(180deg); }
+  .scene-cost-more { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+  .scene-cost-more[hidden] { display: none; }
+
+  /* The views and the light: one bar under the free part of the 3D. */
+  body.scene .scene-dock {
+    position: fixed; z-index: 10; bottom: 18px; left: calc((100vw - var(--scene-panel-w) - 18px) / 2); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 20px; max-width: calc(100vw - var(--scene-panel-w) - 54px);
+  }
+  body.scene .scene-dock .viewer-controls { flex-wrap: nowrap; gap: 2px; align-items: center; }
+  body.scene .scene-dock .viewer-room { gap: 6px; padding-left: 8px; margin-left: 4px; border-left: 1px solid rgba(255, 255, 255, 0.1); }
+  body.scene .scene-dock .viewer-controls button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; min-width: 40px; padding: 0 11px;
+    border: 0; border-radius: 12px; background: none; color: #c9cbc4; font-size: 13px; white-space: nowrap;
+    transition: transform 160ms var(--scene-ease), background-color 160ms ease;
+  }
+  body.scene .scene-dock .viewer-controls button[hidden] { display: none; }
+  body.scene .scene-dock .viewer-controls button:active { transform: scale(0.97); }
+  body.scene .scene-dock .viewer-controls button:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+  body.scene .scene-dock .viewer-controls button[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.3);
+  }
+  body.scene .scene-dock .viewer-controls button[aria-pressed="true"] .scene-ico { color: var(--scene-accent); }
+  body.scene .scene-dock .scene-tb-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.scene .scene-dock [data-view], body.scene .scene-dock #viewerEdge, body.scene .scene-dock #viewerDims, body.scene .scene-dock #viewerReset { width: 40px; padding: 0; }
+  body.scene .scene-dock .viewer-room-modes { gap: 2px; padding: 3px; border-radius: 15px; background: rgba(0, 0, 0, 0.24); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
+  body.scene .scene-dock .viewer-facades-label { color: var(--muted); }
+
+  /* The hint over the 3D, once. */
+  body.scene .scene-hint {
+    position: fixed; z-index: 9; bottom: 84px; left: calc((100vw - var(--scene-panel-w) - 18px) / 2); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 11px; border-radius: 15px; font-size: 13px; white-space: nowrap; margin: 0;
+  }
+  body.scene .scene-hint[hidden] { display: none; }
+  .scene-i { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(127, 166, 152, 0.22); color: var(--scene-accent); font: 700 11.5px/1 var(--font); }
+
+  /* Narrower screens: shorter top bar. */
+  @media (max-width: 1240px) {
+    .scene-chip-meta { display: none; }
+    body.scene .scene-actions .viewer-ar span { display: none; }
+    body.scene .scene-actions .viewer-ar { width: 46px; padding: 0; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .scene-glass, body.scene .scene-glass.viewer-ar { background: #1d2320; }
+    .scene-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scene-pill, .scene-round, .scene-cost-toggle, body.scene .scene-dock .viewer-controls button, body.scene .scene-actions .viewer-ar { transition: none; }
+  }
 </style>
 </head>
-<body>
+<body class="scene">
 <header class="site-header">
   <div class="site-header-inner">
     <a class="site-logo" href="/sayanmramor-site/index.html">Саянмрамор studio</a>
@@ -1565,12 +1759,26 @@
     <button class="nav-toggle" type="button" aria-controls="siteNav" aria-expanded="false" aria-label="Меню"><span class="nav-toggle-icon"></span></button>
   </div>
 </header>
+<!-- «Сцена» (2026-12-08, the owner's pick of two concepts): the 3D fills the
+     screen and everything else lies on it as glass. The top bar: the name, the
+     product (opens the product cards) and the stone (opens the stone step);
+     «≡» is the site's menu (the links of #siteNav above, listed by script). -->
+<div class="scene-top" id="sceneTop">
+  <a class="scene-pill scene-glass scene-brand" href="/sayanmramor-site/index.html"><b>САЯНМРАМОР</b><span>Калькулятор</span></a>
+  <button type="button" class="scene-pill scene-glass scene-chip" id="sceneProductChip" aria-expanded="false" aria-controls="productGrid"><img class="scene-chip-thumb" id="sceneProductThumb" alt="" hidden><span class="scene-chip-text"><span class="scene-chip-name" id="sceneProductName">Выберите изделие</span></span><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
+  <button type="button" class="scene-pill scene-glass scene-chip" id="sceneStoneChip" hidden><span class="scene-chip-swatch" id="sceneStoneSwatch"></span><span class="scene-chip-text"><span class="scene-chip-name" id="sceneStoneName"></span><small class="scene-chip-meta" id="sceneStoneMeta"></small></span></button>
+  <span class="scene-grow"></span>
+  <button type="button" class="scene-round scene-glass" id="sceneMenuBtn" aria-label="Меню сайта" aria-expanded="false" aria-controls="sceneMenu"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>
+  <nav class="scene-menu scene-glass" id="sceneMenu" aria-label="Меню сайта" hidden></nav>
+</div>
+<!-- No WebGL: the chosen stone under a dark veil instead of the 3D. -->
+<div class="scene-nogl" id="sceneNoGl"><p>3D недоступно на этом устройстве</p></div>
 <div class="wrap">
   <h1>Рассчитайте стоимость изделия</h1>
   <p class="subtitle">Ориентировочная стоимость за несколько секунд.</p>
 
   <div class="configurator">
-    <section class="step">
+    <section class="step scene-products scene-glass">
       <div class="step-head"><span class="step-num">1</span><h2 class="step-title">Тип изделия</h2></div>
       <div class="field">
         <label id="productLabel" class="visually-hidden-label">Тип изделия</label>
@@ -1585,7 +1793,6 @@
          their position in this markup. "Тип изделия" above and
          "Вариант исполнения" stay outside this mechanism entirely, exactly
          as before. -->
-    <nav class="step-progress" id="stepProgress" aria-label="Этапы расчёта" style="display:none"></nav>
 
     <!-- Two-column desktop layout: left = current step + Back/Next, right =
          the existing 3D/price/summary panel (moved here from being a
@@ -1594,7 +1801,9 @@
          visually stable (sticky) while only the left column's content
          changes between steps. -->
     <div class="configurator-columns">
-      <div class="configurator-main">
+      <div class="configurator-main scene-panel scene-glass">
+    <!-- «Сцена»: the step track lives in the step panel, above the step. -->
+    <nav class="step-progress" id="stepProgress" aria-label="Этапы расчёта" style="display:none"></nav>
     <!-- step-viewport: the ONLY thing the transition layer ever touches
          (see step-engine wiring below) -- 3D/price/summary/product-picker/
          progress bar/nav buttons all live outside it and never animate. -->
@@ -2236,26 +2445,30 @@
                 <div class="viewer-canvas-wrap">
                   <canvas id="viewerCanvas"></canvas>
                 </div>
+                <p class="scene-hint scene-glass" id="sceneHint" hidden><span class="scene-i" aria-hidden="true">i</span>Крутите изделие пальцем или мышью, колесо приближает</p>
+                <div class="scene-dock scene-glass" id="sceneDock">
                 <div class="viewer-controls">
-                  <button type="button" data-view="top">Сверху</button>
-                  <button type="button" data-view="front">Спереди</button>
-                  <button type="button" data-view="side">Сбоку</button>
-                  <button type="button" data-view="iso">Изометрия</button>
-                  <button type="button" id="viewerEdge" hidden>Кромка</button>
-                  <button type="button" id="viewerDims" aria-pressed="false" hidden>Размеры</button>
-                  <button type="button" id="viewerReset">Сбросить вид</button>
+                  <button type="button" data-view="top" aria-label="Сверху" title="Сверху"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9h16" opacity=".55"/></svg><span class="scene-tb-label">Сверху</span></button>
+                  <button type="button" data-view="front" aria-label="Спереди" title="Спереди"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7M19 12v7"/></svg><span class="scene-tb-label">Спереди</span></button>
+                  <button type="button" data-view="side" aria-label="Сбоку" title="Сбоку"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11l5 3H4z"/><path d="M5 12v7M18 12v7"/></svg><span class="scene-tb-label">Сбоку</span></button>
+                  <button type="button" data-view="iso" aria-label="Изометрия" title="Изометрия"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l8 4.5v8l-8 4.5-8-4.5V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/></svg><span class="scene-tb-label">Изометрия</span></button>
+                  <button type="button" id="viewerEdge" aria-label="Кромка" title="Кромка" hidden><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a4 4 0 0 1 4 4v3H4z"/></svg><span class="scene-tb-label">Кромка</span></button>
+                  <button type="button" id="viewerDims" aria-pressed="false" aria-label="Размеры" title="Размеры" hidden><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8.5" width="18" height="7" rx="1.5"/><path d="M7 8.5v3M11 8.5v4M15 8.5v3"/></svg><span class="scene-tb-label">Размеры</span></button>
+                  <button type="button" id="viewerReset" aria-label="Сбросить вид" title="Сбросить вид"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg><span class="scene-tb-label">Сбросить вид</span></button>
                 </div>
                 <div class="viewer-controls viewer-room">
                   <div class="viewer-room-modes" role="group" aria-label="Обстановка">
-                    <button type="button" data-room="studio" aria-pressed="true">Студия</button>
-                    <button type="button" data-room="day" aria-pressed="false">День</button>
-                    <button type="button" data-room="evening" aria-pressed="false">Вечер</button>
+                    <button type="button" data-room="studio" aria-pressed="true"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none" opacity=".35"/></svg><span class="scene-room-label">Студия</span></button>
+                    <button type="button" data-room="day" aria-pressed="false"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><span class="scene-room-label">День</span></button>
+                    <button type="button" data-room="evening" aria-pressed="false"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg><span class="scene-room-label">Вечер</span></button>
                   </div>
                   <div class="viewer-facades" id="viewerFacades" role="group" aria-label="Цвет фасадов" hidden>
                     <span class="viewer-facades-label">Фасады</span>
                   </div>
                 </div>
-                <button type="button" class="viewer-ar" id="viewerAr" hidden>
+                </div><!-- /.scene-dock -->
+                <div class="scene-actions">
+                <button type="button" class="viewer-ar scene-glass" id="viewerAr" hidden>
                   <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
                   <span id="viewerArLabel">Поставить у себя в комнате</span>
                 </button>
@@ -2267,24 +2480,24 @@
                   <span>На этом телефоне примерка в комнате недоступна: для неё нужна поддержка Google ARCore («Сервисы Google Play для AR»). 3D-модель выше работает как обычно.</span>
                 </div>
                 <!-- «Примерить на фото» (2026-12-07, the owner): the stone on the client's own photo; phone and computer. -->
-                <button type="button" class="viewer-ar" id="viewerPhoto" hidden>
+                <button type="button" class="viewer-ar scene-glass" id="viewerPhoto" hidden>
                   <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 6l1.5-2h5L16 6"/><circle cx="12" cy="12.5" r="3.5"/></svg>
                   <span>Примерить на фото</span>
                 </button>
+                </div><!-- /.scene-actions -->
               </div>
             </div>
 
-            <div class="summary-info">
-              <div>
-                <div class="result-label">Ориентировочная стоимость</div>
-                <div class="result-price placeholder" id="priceOut">Выберите тип изделия, материал и размеры, чтобы увидеть расчёт</div>
+            <div class="summary-info scene-cost scene-glass" id="sceneCost">
+              <div class="result-label">Ориентировочная стоимость</div>
+              <div class="result-price placeholder" id="priceOut">Выберите тип изделия, материал и размеры, чтобы увидеть расчёт</div>
+              <div class="warning-box" id="warningOut" style="display:none"></div>
+              <button type="button" class="scene-cost-toggle" id="sceneCostToggle" aria-expanded="false" aria-controls="sceneCostMore">Из чего цена<svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
+              <div class="scene-cost-more" id="sceneCostMore" hidden>
                 <p class="price-note" id="priceRegionNote">* Расчёт указан для объектов, находящихся в Москве и Московской области</p>
-                <div class="warning-box" id="warningOut" style="display:none"></div>
                 <div class="result-breakdown" id="breakdown"></div>
                 <div class="remainder-line" id="remainderOut"></div>
                 <div class="info-block" id="infoBlock">Цена за весь слэб; остаток хранится на складе, его можно забрать.</div>
-              </div>
-              <div>
                 <button class="cta-btn" id="ctaBtn">Получить расчёт</button>
                 <div class="disclaimer" id="updatedAtOut"></div>
               </div>
@@ -3071,6 +3284,15 @@
     stepCountNoteEl.textContent = figures.join(' · ');
   }
   const priceOut = document.getElementById('priceOut');
+  // «Сцена»: declared up here, the first calculate() runs before the scene block below.
+  const sceneProductChip = document.getElementById('sceneProductChip');
+  const sceneStoneChip = document.getElementById('sceneStoneChip');
+  const sceneCostToggle = document.getElementById('sceneCostToggle');
+  const sceneCostMore = document.getElementById('sceneCostMore');
+  const sceneMenuBtn = document.getElementById('sceneMenuBtn');
+  const sceneMenu = document.getElementById('sceneMenu');
+  const sceneHint = document.getElementById('sceneHint');
+  const scenePhone = window.matchMedia('(max-width: 900px)');
   // «* Расчёт указан для объектов ...»: shown only under a real price (its text ends with the asterisk).
   const priceRegionNote = document.getElementById('priceRegionNote');
   priceRegionNote.hidden = true;
@@ -3382,16 +3604,19 @@
   }
 
   function mountViewerIfSupported() {
-    if (!WebglSupport.isWebglAvailable()) return;
+    if (!WebglSupport.isWebglAvailable()) { document.body.classList.add('scene-no-3d'); return; }
     if (!window.ThreeScene) return; // see DOMContentLoaded note below
     viewerPanel.hidden = false;
     try {
       window.ThreeScene.init(viewerCanvas);
     } catch (e) {
       viewerPanel.hidden = true;
+      document.body.classList.add('scene-no-3d');
       return;
     }
     viewerReady = true;
+    sceneHint.hidden = false;
+    updateSceneInsets();
     document.querySelectorAll('.viewer-controls [data-view]').forEach(btn => {
       btn.addEventListener('click', () => window.ThreeScene.setView(btn.dataset.view));
     });
@@ -3437,6 +3662,7 @@
     input.value = key;
     input.addEventListener('change', () => {
       selectedProductKey = key;
+      closeSceneProducts();
       // The 3D/price panel appears with the first choice (see CSS .has-product).
       document.querySelector('.configurator-columns').classList.add('has-product');
       // Reset to the new product's FIRST step (§6 of the task) -- reuses
@@ -4580,10 +4806,107 @@
     priceRegionNote.hidden = !text.endsWith('*');
   }
 
+  // «Сцена» (2026-12-08): the top bar's chips, the price card's «Из чего цена»,
+  // the site menu, the one-time hint over the 3D, and the focus insets: how
+  // much of the screen the glass covers, so the 3D frames the product into
+  // the free part (ThreeScene.setFocusInsets).
+
+  function updateSceneChips() {
+    const product = selectedProductKey ? PRODUCTS[selectedProductKey] : null;
+    const thumb = document.getElementById('sceneProductThumb');
+    document.getElementById('sceneProductName').textContent = product ? product.label : 'Выберите изделие';
+    const hasPicture = product && ProductIcons.pictures.keys.includes(selectedProductKey);
+    thumb.hidden = !hasPicture;
+    if (hasPicture) {
+      const src = 'icons/products/' + selectedProductKey + '.webp?v=' + ProductIcons.pictures.version;
+      if (thumb.getAttribute('src') !== src) thumb.setAttribute('src', src);
+    }
+    const stone = selectedStoneId ? STONES_BY_ID[selectedStoneId] : null;
+    sceneStoneChip.hidden = !stone;
+    if (stone) {
+      document.getElementById('sceneStoneName').textContent = stone.name;
+      const country = stone.countries && stone.countries[0];
+      document.getElementById('sceneStoneMeta').textContent = [stone.category_label_ru, country && country.label_ru].filter(Boolean).join(' · ');
+      const url = stone.image ? 'url("data/' + stone.image + '")' : 'none';
+      document.getElementById('sceneStoneSwatch').style.backgroundImage = url;
+      document.getElementById('sceneNoGl').style.backgroundImage = url;
+    }
+  }
+
+  function updateSceneInsets() {
+    if (!viewerReady || !window.ThreeScene || !window.ThreeScene.setFocusInsets) return;
+    // Without the «Сцена» look (the frame check takes it off) the 3D keeps its whole canvas.
+    if (!document.body.classList.contains('scene')) { window.ThreeScene.setFocusInsets(null); return; }
+    const panel = document.querySelector('.configurator-main');
+    const dock = document.getElementById('sceneDock');
+    const top = document.getElementById('sceneTop');
+    const panelBox = panel.getBoundingClientRect();
+    const topBottom = top.getBoundingClientRect().bottom;
+    if (scenePhone.matches) {
+      // The sheet below and the dock just above it; the chip on top.
+      const dockTop = dock.offsetParent ? dock.getBoundingClientRect().top : panelBox.top;
+      window.ThreeScene.setFocusInsets({ top: Math.round(topBottom + 8), right: 0, bottom: Math.round(window.innerHeight - Math.min(panelBox.top, dockTop) + 8), left: 0 });
+    } else {
+      const dockTop = dock.offsetParent ? dock.getBoundingClientRect().top : window.innerHeight;
+      window.ThreeScene.setFocusInsets({ top: Math.round(topBottom + 8), right: Math.round(window.innerWidth - panelBox.left + 8), bottom: Math.round(window.innerHeight - dockTop + 8), left: 0 });
+    }
+  }
+
+  function closeSceneProducts() {
+    document.body.classList.remove('scene-products-open');
+    sceneProductChip.setAttribute('aria-expanded', 'false');
+  }
+
+  function closeSceneMenu() {
+    sceneMenu.hidden = true;
+    sceneMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  sceneProductChip.addEventListener('click', () => {
+    const open = !document.body.classList.contains('scene-products-open');
+    document.body.classList.toggle('scene-products-open', open);
+    sceneProductChip.setAttribute('aria-expanded', String(open));
+  });
+  sceneStoneChip.addEventListener('click', () => { if (selectedProductKey) goToStep('material'); });
+  sceneCostToggle.addEventListener('click', () => {
+    const open = sceneCostMore.hidden;
+    sceneCostMore.hidden = !open;
+    sceneCostToggle.setAttribute('aria-expanded', String(open));
+  });
+  // The site's menu: the links of the site header (#siteNav), one list.
+  document.querySelectorAll('#siteNav a[href]').forEach(a => {
+    const link = document.createElement('a');
+    link.href = a.getAttribute('href');
+    link.textContent = a.textContent.trim();
+    sceneMenu.appendChild(link);
+  });
+  sceneMenuBtn.addEventListener('click', () => {
+    const open = sceneMenu.hidden;
+    sceneMenu.hidden = !open;
+    sceneMenuBtn.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!sceneMenu.hidden) closeSceneMenu();
+    else if (document.body.classList.contains('scene-products-open') && selectedProductKey) closeSceneProducts();
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!sceneMenu.hidden && !sceneMenu.contains(e.target) && !sceneMenuBtn.contains(e.target)) closeSceneMenu();
+  });
+  // The hint over the 3D: once, until the first touch of the 3D.
+  viewerCanvas.addEventListener('pointerdown', () => { sceneHint.hidden = true; }, { once: true });
+  if (window.ResizeObserver) {
+    const sceneRo = new ResizeObserver(() => updateSceneInsets());
+    sceneRo.observe(document.querySelector('.configurator-main'));
+    sceneRo.observe(document.getElementById('sceneDock'));
+  }
+  window.addEventListener('resize', updateSceneInsets);
+
   // The one recalculation entry point every input calls. It renders the
   // persistent summary exactly as before and keeps the resulting snapshot
   // (constructor state + pricing outcome) for the Result screen.
   function calculate() {
+    updateSceneChips();
     if (!DATA_LOADED) return;
     lastCalcSnapshot = computeAndRenderSummary();
     if (currentStepId === 'review') renderResult();
