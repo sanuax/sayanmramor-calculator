@@ -2017,12 +2017,12 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 34px rgba(0, 0, 0, 0.38);
       -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
     }
-    body.scene .scene-dock .viewer-controls { flex: none; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    body.scene .scene-dock .viewer-controls { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     body.scene .scene-dock .viewer-controls::-webkit-scrollbar { display: none; }
-    body.scene .scene-dock .viewer-room { flex: 0 1 auto; flex-wrap: nowrap; margin: 0; padding: 4px; border-left: 1px solid rgba(255, 255, 255, 0.09); }
+    body.scene .scene-dock .viewer-room { flex: none; overflow: visible; flex-wrap: nowrap; margin: 0; padding: 4px; border-left: 1px solid rgba(255, 255, 255, 0.09); }
     body.scene .scene-dock .viewer-room-modes { padding: 0; background: none; box-shadow: none; }
     body.scene .scene-dock .scene-room-label, body.scene .scene-dock .viewer-facades-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    body.scene .scene-dock .viewer-controls button { padding: 0; width: 38px; min-width: 38px; height: 38px; }
+    body.scene .scene-dock .viewer-controls button { padding: 0; width: 36px; min-width: 36px; height: 36px; }
     body.scene .scene-hint { left: 50%; bottom: calc(48dvh + 66px); white-space: normal; width: max-content; max-width: calc(100vw - 40px); transition: opacity 200ms ease; }
     body.scene.scene-sheet-high .scene-dock, body.scene.scene-sheet-high .scene-hint { opacity: 0; pointer-events: none; }
 

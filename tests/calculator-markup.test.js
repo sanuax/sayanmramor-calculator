@@ -963,3 +963,10 @@ test('«Сцена» products: a glass window with «Что будем счит�
   assert.match(html, /document\.getElementById\('sceneProductsVeil'\)\.addEventListener\('click', closeSceneProducts\);/);
   assert.match(html, /scene-products-open'\) && selectedProductKey\) closeSceneProducts\(\);/, 'Escape closes it once a product is chosen');
 });
+
+test('«Сцена» phone dock: the light stays whole, the views scroll when the screen is narrow', () => {
+  const phone = sceneCss().slice(sceneCss().indexOf('@media (max-width: 900px) {'));
+  assert.match(phone, /\n    body\.scene \.scene-dock \.viewer-controls \{[^}]*flex: 0 1 auto; min-width: 0; overflow-x: auto;/);
+  assert.match(phone, /\n    body\.scene \.scene-dock \.viewer-room \{[^}]*flex: none;/);
+  assert.match(phone, /\n    body\.scene \.scene-dock \.viewer-controls button \{[^}]*width: 36px; min-width: 36px; height: 36px;/);
+});
