@@ -1807,6 +1807,43 @@
     box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.6);
   }
 
+  /* «Размеры»: the part in the chosen stone, the sizes in the accent, fields with − and +. */
+  body.scene #dimDiagram { --stone: url(#sceneDimPat); --stone-line: rgba(255, 255, 255, 0.55); background: rgba(0, 0, 0, 0.22); border-color: rgba(255, 255, 255, 0.08); }
+  body.scene #dimSvg text { fill: var(--scene-accent); }
+  body.scene .scene-field { position: relative; }
+  body.scene .scene-field input[type="number"] {
+    font: 600 20px/1.2 var(--font); font-variant-numeric: tabular-nums; color: #fff; padding-right: 116px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px;
+  }
+  body.scene .scene-field input[type="number"]:focus { border-color: rgba(169, 209, 194, 0.6); outline: none; }
+  body.scene .configurator .field-unit.scene-field .unit { right: 96px; color: var(--muted); }
+  .scene-steppers { display: none; }
+  body.scene .scene-steppers { display: flex; gap: 4px; position: absolute; right: 6px; bottom: 6px; }
+  .scene-stepper {
+    width: 38px; height: 38px; border-radius: 11px; border: 0; padding: 0; background: rgba(255, 255, 255, 0.08); color: var(--ink);
+    font: 500 18px/1 var(--font); cursor: pointer; transition: transform 160ms var(--scene-ease), background-color 160ms ease;
+  }
+  .scene-stepper:hover { background: rgba(255, 255, 255, 0.14); }
+  .scene-stepper:active { transform: scale(0.97); }
+  body.scene #wingField::before { content: attr(data-title); grid-column: 1 / -1; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+  /* «Кромка»: two cards in a row, the profile large on a light stone, a round choice. */
+  body.scene .scene-edges { --stone: #e4dfd5; --stone-line: #8d877b; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; grid-auto-rows: 1fr; }
+  body.scene .scene-edges .scene-edge {
+    position: relative; align-items: flex-start; text-align: left; padding: 12px; border-radius: 16px; gap: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.04); transition: border-color 160ms ease, background-color 160ms ease, transform 160ms var(--scene-ease);
+  }
+  body.scene .scene-edges .scene-edge:active { transform: scale(0.98); }
+  body.scene .scene-edges .scene-edge > svg { width: 100%; height: 76px; padding: 8px; box-sizing: border-box; border-radius: 12px; background: rgba(0, 0, 0, 0.28); margin-bottom: 6px; }
+  body.scene .scene-edges .scene-edge .pc-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+  body.scene .scene-edges .scene-edge .pc-desc { font-size: 12px; }
+  body.scene .scene-edges .scene-edge .pc-check {
+    position: absolute; top: 18px; right: 18px; margin: 0; visibility: visible; width: 22px; height: 22px; border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.35); background: rgba(15, 18, 16, 0.4); color: transparent; font-size: 12px;
+  }
+  body.scene .scene-edges .scene-edge.selected { border-color: rgba(169, 209, 194, 0.55); background: rgba(127, 166, 152, 0.12); }
+  body.scene .scene-edges .scene-edge.selected .pc-check { background: var(--scene-accent); border-color: var(--scene-accent); color: #13201b; }
+
   .scene-sheet-grab, .scene-chip-sub { display: none; }
 
   /* A phone: the steps in a sheet over the 3D (two heights, scene-sheet.js), the price
@@ -1993,6 +2030,9 @@
 <svg class="scene-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
   <pattern id="sceneStonePat" patternUnits="userSpaceOnUse" width="60" height="60"><rect width="60" height="60" fill="#d8d3c8"/>
   <image id="sceneStonePatImg" width="60" height="60" preserveAspectRatio="xMidYMid slice"/></pattern>
+  <linearGradient id="sceneDimShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.32"/><stop offset="0.45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <pattern id="sceneDimPat" patternUnits="userSpaceOnUse" width="260" height="190"><rect width="260" height="190" fill="#d8d3c8"/>
+  <image id="sceneDimPatImg" width="260" height="190" preserveAspectRatio="xMidYMid slice"/><rect width="260" height="190" fill="url(#sceneDimShine)"/></pattern>
 </defs></svg>
 <div class="wrap">
   <h1>Рассчитайте стоимость изделия</h1>
@@ -2294,7 +2334,7 @@
       <p class="step-sub">Один тип на всё изделие.</p>
       <div class="field">
         <label id="edgeLabel" class="visually-hidden-label">Кромка</label>
-        <div class="card-grid" id="edgeCardGrid" role="radiogroup" aria-labelledby="edgeLabel"></div>
+        <div class="card-grid scene-edges" id="edgeCardGrid" role="radiogroup" aria-labelledby="edgeLabel"></div>
         <!-- The chosen profile (constructor-state.js reads it as state.edge).
              There is no edge-length input: the profile is applied to every
              open edge of the product, and that length is measured on the 3D
@@ -3260,6 +3300,7 @@
   // the drawing. What is not entered yet shows the field's name (DimensionDiagram.wingLayout).
   function drawWingDiagram(lMm, wMm, shape) {
     const two = shape === 'ushape';
+    wingField.dataset.title = two ? 'Крылья' : 'Крыло';
     const wingWidthMm = parseFloat(document.getElementById('wing-width').value) || 0;
     const wingLengthMm = parseFloat(document.getElementById('wing-length').value) || 0;
     const mm = (valueMm, name) => valueMm > 0 ? Math.round(valueMm) + ' мм' : name;
@@ -3623,7 +3664,7 @@
 
   EDGE_TYPES.forEach(edgeDef => {
     const card = document.createElement('div');
-    card.className = 'pick-card';
+    card.className = 'pick-card scene-edge';
     card.setAttribute('role', 'button');
     card.setAttribute('tabindex', '0');
     card.dataset.edgeType = edgeDef.type;
@@ -5135,6 +5176,7 @@
       document.getElementById('sceneStoneSwatch').style.backgroundImage = url;
       document.getElementById('sceneNoGl').style.backgroundImage = url;
       if (stone.image) document.getElementById('sceneStonePatImg').setAttribute('href', 'data/' + stone.image);
+      if (stone.image) document.getElementById('sceneDimPatImg').setAttribute('href', 'data/' + stone.image);
     }
   }
 
@@ -5394,6 +5436,38 @@
       renderSceneStones(false);
     }, { root: document.getElementById('stepViewport'), rootMargin: '0px 0px 480px 0px' }).observe(sceneStoneMore);
   }
+
+  // ---- «Сцена»: the size fields get − and +, which type for the client (the same
+  // input and change events), 10 mm a press, 1 for pieces.
+  function enhanceSceneFields() {
+    document.querySelector('.configurator .step[data-step-id="dimensions"]').querySelectorAll('.field-unit').forEach(unit => {
+      const input = unit.querySelector('input[type="number"]');
+      if (!input || unit.classList.contains('scene-field')) return;
+      unit.classList.add('scene-field');
+      const unitText = (unit.querySelector('.unit') || {}).textContent || 'мм';
+      const step = unitText.trim() === 'мм' ? 10 : 1;
+      const box = document.createElement('span');
+      box.className = 'scene-steppers';
+      [[-1, 'Меньше на ', '−'], [1, 'Больше на ', '+']].forEach(([sign, words, mark]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'scene-stepper';
+        btn.textContent = mark;
+        btn.setAttribute('aria-label', words + step + ' ' + unitText.trim());
+        btn.addEventListener('click', () => {
+          const min = input.min !== '' ? Number(input.min) : 0;
+          const max = input.max !== '' ? Number(input.max) : Infinity;
+          const next = Math.min(max, Math.max(min, (parseFloat(input.value) || 0) + sign * step));
+          input.value = String(next);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        box.appendChild(btn);
+      });
+      unit.appendChild(box);
+    });
+  }
+  enhanceSceneFields();
 
   // The one recalculation entry point every input calls. It renders the
   // persistent summary exactly as before and keeps the resulting snapshot

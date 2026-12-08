@@ -877,3 +877,37 @@ test('«Сцена» rows: «Форма» and «Тип» cards are rows with the
   assert.match(sceneRule('body.scene .scene-rows .scene-row .pc-check'), /border-radius: 50%/);
   assert.match(sceneFn('updateSceneChips'), /sceneStonePatImg/);
 });
+
+// «Сцена», Task 6: the part on the size diagram in the chosen stone, fields with +/-, edge cards.
+test('«Сцена» sizes: the part on the diagram is filled with the chosen stone and a shine on top', () => {
+  assert.match(html, /<pattern id="sceneDimPat" patternUnits="userSpaceOnUse" width="260" height="190">[\s\S]*?<image id="sceneDimPatImg"[\s\S]*?fill="url\(#sceneDimShine\)"/);
+  assert.match(html, /<linearGradient id="sceneDimShine"/);
+  assert.match(sceneRule('body.scene #dimDiagram'), /--stone: url\(#sceneDimPat\)/);
+  assert.match(sceneFn('updateSceneChips'), /sceneDimPatImg/);
+  assert.match(sceneRule('body.scene #dimSvg text'), /fill: var\(--scene-accent\)/);
+});
+
+test('«Сцена» sizes: every number field gets − and + that type for the client (input and change), 10 mm or 1 piece', () => {
+  const fn = sceneFn('enhanceSceneFields');
+  assert.match(fn, /querySelectorAll\('\.field-unit'\)/);
+  assert.match(fn, /classList\.add\('scene-field'\)/);
+  assert.match(fn, /'Меньше на '/);
+  assert.match(fn, /'Больше на '/);
+  assert.match(fn, /dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\)/);
+  assert.match(fn, /dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\)/);
+  assert.match(fn, /=== 'мм' \? 10 : 1/);
+  assert.match(html, /enhanceSceneFields\(\);/);
+  assert.match(sceneRule('body.scene .scene-field input[type="number"]'), /font-variant-numeric: tabular-nums/);
+});
+
+test('«Сцена» sizes: the wing fields carry their own group title', () => {
+  assert.match(sceneFn('drawWingDiagram'), /wingField\.dataset\.title = two \? 'Крылья' : 'Крыло'/);
+  assert.match(sceneCss(), /#wingField::before \{[^}]*content: attr\(data-title\)/);
+});
+
+test('«Сцена» edge: two cards in a row, the same EDGE_TYPES profiles, a round choice', () => {
+  assert.match(html, /<div class="card-grid scene-edges" id="edgeCardGrid"/);
+  assert.match(html, /card\.className = 'pick-card scene-edge';\n\s*card\.setAttribute\('role', 'button'\);\n\s*card\.setAttribute\('tabindex', '0'\);\n\s*card\.dataset\.edgeType = edgeDef\.type;/);
+  assert.match(sceneRule('body.scene .scene-edges'), /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(sceneRule('body.scene .scene-edges .scene-edge .pc-check'), /border-radius: 50%/);
+});
