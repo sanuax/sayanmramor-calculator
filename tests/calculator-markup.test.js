@@ -1007,4 +1007,44 @@ test('«Сцена» step change: the panel keeps its size, the old step leaves,
   assert.match(sceneFn('applyStep'), /document\.body\.classList\.contains\('scene'\)\) \{\n\s*stepTransitionInFlight = true;\n\s*sceneStepSwap\(fromEl, activeSection, transitionDirection/);
   assert.match(sceneRule('.scene-rail-seg::after'), /transform: scaleX\(0\)/);
   assert.match(sceneRule('.scene-rail-item.is-active .scene-rail-seg::after'), /transform: scaleX\(1\)/);
+  assert.match(fn, /out\.onfinish = \(\) => \{\n?\s*if \(ended\) return;/, 'a late fade-out does not start a slide after the change is over');
+});
+
+test('«Сцена»: windows and panels come in softly, not with a jump (products, the veil, «Из чего цена»)', () => {
+  assert.match(sceneRule('body.scene.scene-products-open .configurator > .scene-products'), /animation: scene-window-in 240ms var\(--scene-ease\)/);
+  assert.match(sceneCss(), /@keyframes scene-window-in \{ from \{ opacity: 0; transform: translateX\(-50%\) translateY\(10px\) scale\(0\.98\); \} \}/);
+  assert.match(sceneRule('body.scene.scene-products-open .configurator:has(.configurator-columns.has-product) > .scene-veil'), /animation: scene-fade-in 200ms ease/);
+  assert.match(sceneRule('.scene-cost-more:not([hidden])'), /animation: scene-rise-in 200ms var\(--scene-ease\)/);
+  const calm = sceneCss().slice(sceneCss().indexOf('@media (prefers-reduced-motion: reduce) {\n    .scene-pill'));
+  assert.match(calm.slice(0, 400), /\.scene-products, \.scene-veil, \.scene-cost-more \{ animation: none !important; \}/);
+});
+
+test('«Сцена» «Из чего цена»: each row is a name and its value under it, not values floating right into each other', () => {
+  assert.match(sceneRule('body.scene .scene-cost .result-breakdown span'), /float: none; display: block;/);
+  assert.match(sceneRule('body.scene .scene-cost .result-breakdown br'), /display: none/);
+});
+
+test('«Сцена» «Дополнительные позиции»: a card name stays whole («Интегрированная» broke with a hyphen)', () => {
+  assert.match(sceneRule('body.scene #countertopExtras .pick-card .pc-title'), /font-size: 13\.5px; font-weight: 600; hyphens: manual; overflow-wrap: break-word;/);
+});
+
+test('«Сцена» dock: the cabinet colours show their colour (the dock button look had made them empty squares)', () => {
+  const sw = sceneRule('body.scene .scene-dock .viewer-controls button.viewer-swatch, body.scene .scene-dock .viewer-controls button.viewer-swatch:hover, body.scene .scene-dock .viewer-controls button.viewer-swatch[aria-pressed="true"]');
+  assert.match(sw, /background: var\(--swatch\);/);
+  assert.match(sw, /border-radius: 50%;/);
+  assert.match(sceneRule('body.scene .scene-dock .viewer-controls button.viewer-swatch[aria-pressed="true"]'), /0 0 0 3\.5px var\(--scene-accent\)/);
+});
+
+test('«Сцена» «Камень»: the row of kinds fades out at the panel edge, not cut by it', () => {
+  assert.match(sceneRule('.scene-stone-kinds'), /mask-image: linear-gradient\(to right, transparent 0, #000 24px, #000 calc\(100% - 44px\), transparent\);/);
+});
+
+test('«Сцена» «Размеры»: the drawing fills its box instead of sitting small in the middle', () => {
+  assert.match(sceneRule('body.scene #dimSvg'), /width: 100%; height: auto;/);
+});
+
+test('«Сцена»: a new price fades in softly; the same price and the calm-motion setting do not move', () => {
+  const fn = sceneFn('setPriceValue');
+  assert.match(fn, /const changed = !priceOut\.classList\.contains\('placeholder'\) && priceOut\.textContent !== text;/);
+  assert.match(fn, /if \(changed && !reducedMotion\.matches && priceOut\.animate\) priceOut\.animate\(/);
 });

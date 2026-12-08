@@ -1682,7 +1682,15 @@
   /* Over a calculation: the rest dims, a tap on it closes the window. */
   body.scene.scene-products-open .configurator:has(.configurator-columns.has-product) > .scene-veil {
     display: block; position: fixed; inset: 0; z-index: 25; background: rgba(8, 10, 9, 0.55);
+    animation: scene-fade-in 200ms ease;
   }
+  /* Opened from the chip: the window rises in, it does not jump. */
+  body.scene.scene-products-open .configurator > .scene-products {
+    animation: scene-window-in 240ms var(--scene-ease);
+  }
+  @keyframes scene-window-in { from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.98); } }
+  @keyframes scene-fade-in { from { opacity: 0; } }
+  @keyframes scene-rise-in { from { opacity: 0; transform: translateY(-4px); } }
 
   /* The price card, top left. */
   body.scene .configurator-columns .scene-cost {
@@ -1706,6 +1714,14 @@
   .scene-cost-toggle[aria-expanded="true"] .scene-ico { transform: rotate(180deg); }
   .scene-cost-more { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
   .scene-cost-more[hidden] { display: none; }
+  /* Rows: the name small and quiet, its value under it (a long stone name
+     floated right ran into the next row in the narrow card). */
+  body.scene .scene-cost .result-breakdown { font-size: 12px; line-height: 1.4; color: var(--muted); margin: 0; padding-top: 12px; border-top-color: rgba(255, 255, 255, 0.08); }
+  body.scene .scene-cost .result-breakdown span { float: none; display: block; margin: 2px 0 10px; font-size: 14px; color: var(--ink); }
+  body.scene .scene-cost .result-breakdown br { display: none; }
+  .scene-cost-more:not([hidden]) {
+    animation: scene-rise-in 200ms var(--scene-ease);
+  }
 
   /* The views and the light: one bar under the free part of the 3D. */
   body.scene .scene-dock {
@@ -1740,6 +1756,12 @@
   body.scene .scene-dock [data-view], body.scene .scene-dock #viewerEdge, body.scene .scene-dock #viewerDims, body.scene .scene-dock #viewerReset { width: 40px; padding: 0; }
   body.scene .scene-dock .viewer-room-modes { gap: 2px; padding: 3px; border-radius: 15px; background: rgba(0, 0, 0, 0.24); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
   body.scene .scene-dock .viewer-facades-label { color: var(--muted); }
+  /* The cabinet colours: round swatches in their own colour, a ring on the chosen one. */
+  body.scene .scene-dock .viewer-facades { gap: 6px; }
+  body.scene .scene-dock .viewer-controls button.viewer-swatch, body.scene .scene-dock .viewer-controls button.viewer-swatch:hover, body.scene .scene-dock .viewer-controls button.viewer-swatch[aria-pressed="true"] {
+    width: 24px; min-width: 24px; height: 24px; padding: 0; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  body.scene .scene-dock .viewer-controls button.viewer-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 0 0 2px rgba(15, 18, 16, 0.9), 0 0 0 3.5px var(--scene-accent); }
 
   /* The hint over the 3D, once. */
   body.scene .scene-hint {
@@ -1761,6 +1783,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .scene-pill, .scene-round, .scene-cost-toggle, body.scene .scene-dock .viewer-controls button, body.scene .scene-actions .viewer-ar { transition: none; }
+    .scene-products, .scene-veil, .scene-cost-more { animation: none !important; }
   }
   /* «Камень»: search, the kinds, photos three in a row; the old field and preview hide. */
   .scene-stones { display: none; }
@@ -1784,7 +1807,10 @@
   }
   .scene-stone-all:hover { background: rgba(255, 255, 255, 0.1); }
   .scene-stone-all:active, .scene-kind:active { transform: scale(0.97); }
-  .scene-stone-kinds { display: flex; gap: 6px; margin: 0 -24px 14px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
+  .scene-stone-kinds {
+    display: flex; gap: 6px; margin: 0 -24px 14px; padding: 0 24px; overflow-x: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 44px), transparent);
+  }
   .scene-stone-kinds::-webkit-scrollbar { display: none; }
   .scene-kind {
     flex: none; height: 32px; padding: 0 13px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.1); background: none;
@@ -1845,6 +1871,7 @@
 
   /* «Размеры»: the part in the chosen stone, the sizes in the accent, fields with − and +. */
   body.scene #dimDiagram { --stone: url(#sceneDimPat); --stone-line: rgba(255, 255, 255, 0.55); background: rgba(0, 0, 0, 0.22); border-color: rgba(255, 255, 255, 0.08); }
+  body.scene #dimSvg { width: 100%; height: auto; }
   body.scene #dimSvg text { fill: var(--scene-accent); paint-order: stroke; stroke: rgba(12, 15, 13, 0.8); stroke-width: 3px; stroke-linejoin: round; }
   body.scene .scene-field { position: relative; }
   body.scene .scene-field input[type="number"] {
@@ -1889,6 +1916,7 @@
   body.scene #countertopExtras .work-item-title { font-size: 14.5px; font-weight: 600; }
   body.scene #countertopExtras .work-item-hint { font-size: 12.5px; }
   body.scene #countertopExtras .work-item-check { display: none; }
+  body.scene #countertopExtras .pick-card .pc-title { font-size: 13.5px; font-weight: 600; hyphens: manual; overflow-wrap: break-word; letter-spacing: -0.005em; }
   .scene-added { display: none; }
   body.scene .scene-added {
     flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--scene-accent);
@@ -4650,6 +4678,7 @@
     const out = fromEl.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(' + (-14 * dx) + 'px)' }], { duration: 140, easing: ease });
     out.oncancel = finish;
     out.onfinish = () => {
+      if (ended) return;
       show();
       const into = toEl.animate([{ opacity: 0, transform: 'translateX(' + (22 * dx) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: ease });
       into.onfinish = into.oncancel = finish;
@@ -5324,6 +5353,9 @@
   }
 
   function setPriceValue(text) {
+    // A new sum fades in softly (no movement: the eye reads the number).
+    const changed = !priceOut.classList.contains('placeholder') && priceOut.textContent !== text;
+    if (changed && !reducedMotion.matches && priceOut.animate) priceOut.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
     priceOut.textContent = text;
     // «Сцена»: «≈» and «*» in the accent; the text stays the same.
     const approx = /^≈ (.+)\*$/.exec(text);
