@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Montserrat'; font-weight: 100 900; src: url(file:///D:/calculator/.worktrees/rate-catalog-subcategories/vendor/fonts/montserrat-cyrillic-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'Montserrat'; font-weight: 100 900; src: url(file:///D:/calculator/.worktrees/rate-catalog-subcategories/vendor/fonts/montserrat-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF, U+2000-206F, U+20BD; }
+@font-face { font-family: 'Unbounded'; font-weight: 200 900; src: url(file:///D:/calculator/.worktrees/rate-catalog-subcategories/vendor/fonts/unbounded-cyrillic-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0400-045F; }
+@font-face { font-family: 'Unbounded'; font-weight: 200 900; src: url(file:///D:/calculator/.worktrees/rate-catalog-subcategories/vendor/fonts/unbounded-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF, U+2000-206F, U+20BD; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 500 14px/1.4 Montserrat, sans-serif; color: #e9e7e1; -webkit-font-smoothing: antialiased; overflow: hidden; background: #0c0f0d; }
+.root { position: fixed; inset: 0; overflow: hidden; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.glass { background: rgba(28,33,30,.58); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); border: 1px solid rgba(255,255,255,.09); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 12px 38px rgba(0,0,0,.38); }
+.glass-deep { background: rgba(24,28,26,.78); }
+.disp { font-family: Unbounded, sans-serif; letter-spacing: -.01em; }
+.muted { color: #a3a89f; }
+.acc { color: #a9d1c2; }
+.caps { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #a3a89f; font-weight: 600; }
+.go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 15px; background: linear-gradient(180deg, #33644f, #2a5446); color: #fff; font-weight: 600; font-size: 14.5px; box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 8px 22px rgba(20,48,38,.5); white-space: nowrap; }
+.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 18px; border-radius: 15px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); font-size: 14px; white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 18px 0 15px; border-radius: 23px; font-size: 13.5px; white-space: nowrap; }
+.round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.thumb { width: 32px; height: 32px; border-radius: 10px; background: #d9d6cf center/cover; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.sw { width: 32px; height: 32px; border-radius: 50%; background: center/300% auto; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 1px 3px rgba(0,0,0,.4); }
+.seg { display: flex; gap: 2px; padding: 3px; border-radius: 15px; background: rgba(0,0,0,.24); box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
+.tb { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px; border-radius: 12px; color: #c9cbc4; font-size: 13px; white-space: nowrap; }
+.tb.on { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 1px 3px rgba(0,0,0,.3); }
+.tb.on svg { color: #a9d1c2; }
+.tb.ico { width: 40px; padding: 0; justify-content: center; }
+.sep { width: 1px; height: 24px; background: rgba(255,255,255,.1); margin: 0 6px; flex: none; }
+
+/* the fields */
+.fld { display: flex; flex-direction: column; gap: 7px; }
+.fld > span { font-size: 12.5px; color: #a3a89f; }
+.inp { display: flex; align-items: center; height: 56px; padding: 0 8px 0 16px; border-radius: 15px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+.inp.on { border-color: #7fa698; box-shadow: 0 0 0 3px rgba(127,166,152,.22); background: rgba(255,255,255,.07); }
+.inp b { flex: 1; font: 600 20px/1 Montserrat; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.inp em { font-style: normal; color: #858a82; font-size: 13px; margin-right: 8px; }
+.stp { display: flex; flex-direction: column; gap: 2px; }
+.stp i { width: 28px; height: 19px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.06); color: #c9cbc4; }
+.stp i svg { width: 12px; height: 12px; }
+
+/* the steps */
+.rail { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.rail i { height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); }
+.rail i.ok { background: #5f8a7b; }
+.rail i.on { background: linear-gradient(90deg, #a9d1c2 60%, rgba(169,209,194,.35)); }
+.steplist { display: flex; flex-direction: column; gap: 2px; }
+.sl { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border-radius: 12px; color: #a3a89f; font-size: 13.5px; }
+.sl b { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 600 11.5px/1 Montserrat; box-shadow: inset 0 0 0 1.5px #3b423d; color: #858a82; }
+.sl.ok b { box-shadow: inset 0 0 0 1.5px #4d6e62; color: #a9d1c2; }
+.sl.ok { color: #c9cbc4; }
+.sl.ok small { margin-left: auto; color: #858a82; font-size: 12px; }
+.sl.on { background: rgba(255,255,255,.08); color: #fff; }
+.sl.on b { background: #2a5446; color: #fff; box-shadow: none; }
+
+/* stones and products */
+.stones { display: grid; gap: 10px; }
+.st { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: #c9cbc4; }
+.st i { display: block; aspect-ratio: 1; border-radius: 14px; background: center/cover; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); position: relative; }
+.st.on i { box-shadow: 0 0 0 2px #a9d1c2, inset 0 0 0 1px rgba(255,255,255,.2); }
+.st.on i::after { content: ''; position: absolute; right: 7px; top: 7px; width: 22px; height: 22px; border-radius: 50%; background: #2a5446 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.st small { display: block; color: #858a82; font-size: 11px; margin-top: 1px; }
+.chips { display: flex; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
+.chip { height: 34px; padding: 0 14px; border-radius: 17px; display: inline-flex; align-items: center; font-size: 12.5px; color: #c9cbc4; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); white-space: nowrap; }
+.chip.on { background: rgba(127,166,152,.2); color: #fff; box-shadow: inset 0 0 0 1px rgba(127,166,152,.6); }
+.search { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: #858a82; font-size: 13.5px; }
+.prods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.pr { border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); font-size: 12.5px; color: #c9cbc4; }
+.pr i { display: block; aspect-ratio: 3/2; background: #e9e6df center/cover; }
+.pr span { display: block; padding: 9px 12px 10px; }
+.pr.on { box-shadow: 0 0 0 2px #a9d1c2; color: #fff; background: rgba(127,166,152,.12); }
+
+/* the price */
+.price { font: 500 30px/1 Unbounded, sans-serif; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; }
+.price sup { font-size: 14px; color: #a9d1c2; margin-left: 2px; }
+.approx { color: #a9d1c2; margin-right: 6px; }
+
+/* ── А «Сцена» ── */
+.A .bgblur { position: absolute; inset: -40px; background: url(3d-evening-wide.png) center/cover; filter: blur(30px) brightness(.62) saturate(1.1); }
+.A .bg { position: absolute; left: 0; top: 0; height: 100%; background: url(3d-evening-left.png) left top/cover no-repeat; -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent 100%); mask-image: linear-gradient(90deg, #000 78%, transparent 100%); }
+.A .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,10,9,.42), transparent 20%, transparent 70%, rgba(8,10,9,.45)); pointer-events: none; }
+.A .top { position: absolute; left: 18px; right: 18px; top: 16px; display: flex; align-items: center; gap: 10px; }
+.A .brand { font: 600 12.5px/1 Unbounded; letter-spacing: .02em; }
+.A .grow { flex: 1; }
+.A .panel { position: absolute; right: 18px; top: 82px; bottom: 18px; width: 404px; border-radius: 26px; display: flex; flex-direction: column; overflow: hidden; }
+.A .ph { padding: 22px 24px 0; }
+.A .pb { flex: 1; padding: 18px 24px; overflow: hidden; display: flex; flex-direction: column; gap: 16px; }
+.A .pf { padding: 16px 24px 22px; display: flex; gap: 10px; border-top: 1px solid rgba(255,255,255,.07); }
+.A .pf .go { flex: 1; }
+.A .pb > *, .A.p .sb > *, .B .card > * { flex: none; }
+.A .dia { border-radius: 18px; background: rgba(0,0,0,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); height: 150px; display: grid; place-items: center; }
+.A .views { position: absolute; bottom: 18px; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 20px; }
+.A .cost { position: absolute; left: 18px; bottom: 18px; border-radius: 22px; padding: 18px 20px; display: flex; align-items: center; gap: 22px; }
+.A .hintp { position: absolute; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 11px; border-radius: 15px; font-size: 13px; }
+.A .hintp .ii { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(127,166,152,.22); color: #a9d1c2; font: 700 11.5px/1 Montserrat; flex: none; }
+/* phone */
+.A.p .bg { width: 100%; height: 470px; background: url(3d-evening-phone.png) center 62%/cover; -webkit-mask-image: none; mask-image: none; }
+.A.p .bgblur { display: none; }
+.A.p .top { left: 10px; right: 10px; top: 10px; gap: 8px; }
+.A.p .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 28px 28px 0 0; display: flex; flex-direction: column; border-width: 1px 0 0; }
+.A.p .grab { width: 38px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); margin: 9px auto 0; }
+.A.p .sb { flex: 1; padding: 14px 18px 0; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.A.p .sf { display: flex; align-items: center; gap: 12px; padding: 12px 14px 22px 18px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.07); }
+.A.p .price { font-size: 21px; }
+.A.p .views { left: 10px; bottom: auto; padding: 5px; border-radius: 18px; }
+.A.p .tb.ico { width: 38px; height: 38px; }
+
+/* ── Б «Витрина» ── */
+.B { background: radial-gradient(120% 80% at 50% 0%, #1b201d, #0c0f0d 70%); }
+.B .hdr { position: absolute; left: 50%; transform: translateX(-50%); top: 14px; width: min(1120px, calc(100% - 40px)); height: 58px; border-radius: 29px; display: flex; align-items: center; gap: 28px; padding: 0 28px; font-size: 13.5px; color: #c9cbc4; }
+.B .hdr .brand { font: 600 13px/1 Unbounded; color: #fff; letter-spacing: .02em; margin-right: 10px; }
+.B .h1 { position: absolute; font: 500 34px/1.1 Unbounded; letter-spacing: -.02em; color: #fff; }
+.B .types { position: absolute; display: flex; gap: 10px; }
+.B .ty { width: 118px; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); font-size: 12px; color: #c9cbc4; flex: none; }
+.B .ty i { display: block; aspect-ratio: 3/2; background: #e9e6df center/cover; }
+.B .ty span { display: block; padding: 7px 10px 9px; line-height: 1.25; min-height: 46px; }
+.B .ty.on { box-shadow: 0 0 0 2px #a9d1c2; color: #fff; background: rgba(127,166,152,.12); }
+.B .tabs { position: absolute; display: flex; gap: 2px; padding: 4px; border-radius: 18px; }
+.B .tabs .tb { height: 38px; }
+.B .tabs .tb b { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 10.5px/1 Montserrat; box-shadow: inset 0 0 0 1.5px #3b423d; color: #858a82; }
+.B .tabs .tb.ok b { box-shadow: inset 0 0 0 1.5px #4d6e62; color: #a9d1c2; }
+.B .tabs .tb.on b { background: #2a5446; color: #fff; box-shadow: none; }
+.B .card { position: absolute; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.B .stage { position: absolute; border-radius: 26px; overflow: hidden; background: url(3d-evening-left.png) center 40%/cover; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 24px 60px rgba(0,0,0,.5); }
+.B .stage .views { position: absolute; left: 14px; top: 14px; display: flex; gap: 4px; padding: 5px; border-radius: 18px; }
+.B .stage .lights { position: absolute; right: 14px; top: 14px; }
+.B .stage .cost { position: absolute; left: 14px; right: 14px; bottom: 14px; border-radius: 20px; padding: 16px 18px; display: flex; align-items: center; gap: 16px; }
+.B.p .h1 { font-size: 26px; }
+
+.A .shade { background: linear-gradient(180deg, rgba(8,10,9,.42), transparent 20%, transparent 70%, rgba(8,10,9,.45)), linear-gradient(90deg, transparent 72%, rgba(12,15,13,.85) 92%); }
+.A.p .shade { background: linear-gradient(180deg, rgba(8,10,9,.42), transparent 20%); }
+.A .bg { width: 100%; background: url(3dL-evening-wide.png) center/cover; -webkit-mask-image: none; mask-image: none; }
+.A.p .bg { height: 520px; background: #6a4529 url(3dL-evening-ph2.png) 0 34px/400px auto no-repeat; }
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.row.on { background: rgba(127,166,152,.13); box-shadow: inset 0 0 0 1.5px rgba(169,209,194,.75); }
+.row .tx { flex: 1; min-width: 0; line-height: 1.3; }
+.row .tx b { display: block; font-weight: 600; font-size: 14px; color: #f1efe9; }
+.row .tx small { display: block; color: #8f948c; font-size: 12px; margin-top: 3px; }
+.mark { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px #4a524c; display: grid; place-items: center; }
+.on .mark, .mark.on { background: #2a5446; box-shadow: none; }
+.mark svg { width: 13px; height: 13px; stroke-width: 2.4; color: #fff; }
+.shp { width: 64px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 12px; background: rgba(0,0,0,.22); }
+.edges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.edge { border-radius: 16px; padding: 14px 14px 13px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); position: relative; }
+.edge.on { background: rgba(127,166,152,.13); box-shadow: inset 0 0 0 1.5px rgba(169,209,194,.75); }
+.edge .mark { position: absolute; right: 12px; top: 12px; }
+.edge svg.prof { display: block; width: 104px; height: 66px; margin: -4px 0 6px -8px; }
+.edge b { display: block; font-weight: 600; font-size: 13.5px; color: #f1efe9; }
+.edge small { display: block; color: #8f948c; font-size: 11.5px; margin-top: 3px; line-height: 1.3; }
+.acc { border-radius: 16px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.acc.open { background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.acc-h { display: flex; align-items: center; gap: 13px; padding: 11px 14px; }
+.acc-h .ico { width: 40px; height: 40px; border-radius: 12px; background: rgba(0,0,0,.24); display: grid; place-items: center; flex: none; color: #c9cbc4; }
+.acc-h .tx { flex: 1; min-width: 0; line-height: 1.3; }
+.acc-h .tx b { display: block; font-weight: 600; font-size: 13.5px; color: #f1efe9; }
+.acc-h .tx small { display: block; color: #8f948c; font-size: 11.5px; margin-top: 2px; }
+.added { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: rgba(127,166,152,.2); color: #cfe6dc; font-size: 11.5px; font-weight: 600; }
+.added svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.acc-b { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.18); }
+.opt.on { background: rgba(127,166,152,.14); box-shadow: inset 0 0 0 1px rgba(169,209,194,.5); }
+.opt .tx b { display: block; font-size: 13px; font-weight: 600; color: #f1efe9; }
+.sw2 { width: 42px; height: 25px; border-radius: 13px; background: rgba(255,255,255,.12); position: relative; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.sw2::after { content: ''; position: absolute; left: 3px; top: 3px; width: 19px; height: 19px; border-radius: 50%; background: #c9cbc4; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.sw2.on { background: #2f5e4c; }
+.sw2.on::after { left: 20px; background: #fff; }
+.hero { border-radius: 20px; overflow: hidden; position: relative; min-height: 158px; background: center/cover; display: flex; flex-direction: column; justify-content: flex-end; padding: 18px 20px; }
+.hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,12,11,.05) 10%, rgba(10,12,11,.82) 100%); }
+.hero > * { position: relative; }
+.hero .price { font-size: 32px; }
+.built { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bc { border-radius: 14px; padding: 9px 12px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); line-height: 1.3; }
+.bc span { display: block; font-size: 11px; color: #8f948c; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.bc b { display: block; font-weight: 600; font-size: 13px; color: #f1efe9; margin-top: 4px; }
+.bc em { font-style: normal; display: block; font-size: 11.5px; color: #a9d1c2; margin-top: 5px; }
+.disc { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); font-size: 13.5px; color: #dcdad3; }
+.pop { position: absolute; border-radius: 24px; padding: 16px; width: 560px; }
+.pop .prods { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.pop .pr span { padding: 7px 9px 9px; font-size: 11.5px; line-height: 1.25; min-height: 44px; }
+.fl { font-size: 12px; color: #a3a89f; font-weight: 600; letter-spacing: .02em; margin-bottom: -4px; }
+</style></head><body>
+<div class="root" id="root"></div><script>
+(() => {
+const IMGS = 'file:///D:/calculator/.worktrees/rate-catalog-subcategories/';
+const stone = IMGS + 'data/images/calacatta-lincoln-new.webp';
+const prod = k => IMGS + 'icons/products/' + k + '@2x.webp';
+const Q2 = new URLSearchParams(location.search);
+const PH = Q2.get('d') === 'p', SC = Q2.get('s') || 'sizes';
+const W2 = innerWidth, H2 = innerHeight;
+const ST = ['Форма', 'Камень', 'Размеры', 'Кромка', 'Доп. работы', 'Опции', 'Итог'];
+const IDX = { product: 0, shape: 0, stone: 1, sizes: 2, edge: 3, extras: 4, options: 5, result: 6 };
+const cur = IDX[SC];
+const SUB = ['Как стоит столешница', 'Выберите камень из каталога компании', 'Схема и 3D меняются вместе с цифрами', 'Один тип на всё изделие', 'Раскройте позицию, чтобы выбрать вариант', 'Что ещё сделать на объекте', 'Ваша столешница собрана'];
+const ICO = {
+  check: '<path d="M6 12.5l4 4L18 8"/>', chev: '<path d="M8 10l4 4 4-4"/>', up: '<path d="M8 14l4-4 4 4"/>', send: '<path d="M5 12h13"/><path d="M13 7l5 5-5 5"/>', back: '<path d="M19 12H6"/><path d="M11 7l-5 5 5 5"/>',
+  photo: '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.5-2h4.4l1.5 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.3" r="3.3"/>',
+  ar: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>', menu: '<path d="M5 8h14M5 12h14M5 16h14"/>',
+  doc: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5z"/><path d="M14 3.5V8h4M9 13h6M9 16.5h4"/>', home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/>',
+  sink: '<rect x="3" y="7" width="18" height="10" rx="2"/><ellipse cx="12" cy="12" rx="5" ry="2.6"/>', hob: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="2"/><circle cx="15.5" cy="10" r="2"/><circle cx="12" cy="15" r="1.6"/>',
+  holes: '<circle cx="7" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="17" cy="12" r="2"/>', bort: '<path d="M3 16h18M5 16V9h14v7"/>', apron: '<rect x="4" y="5" width="16" height="9" rx="1"/><path d="M3 18h18"/>', wall: '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M5 9h14M12 3v6"/>',
+  island: '<rect x="5" y="9" width="14" height="6" rx="1"/><path d="M7 15v4M17 15v4"/>', bar: '<path d="M4 9h16M6 9v10M18 9v10M4 13h16"/>',
+};
+const ic = (n, c) => `<svg class="i${c ? ' ' + c : ''}" viewBox="0 0 24 24">${ICO[n]}</svg>`;
+const mark = on => `<span class="mark${on ? ' on' : ''}">${on ? ic('check') : ''}</span>`;
+const PAT = id => `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" width="300" height="300"><image href="${stone}" width="300" height="300" preserveAspectRatio="xMidYMid slice"/></pattern></defs>`;
+const rail = () => `<div class="rail">${ST.map((_, i) => `<i class="${i < cur ? 'ok' : i === cur ? 'on' : ''}"></i>`).join('')}</div>`;
+const shapeIco = k => `<svg width="46" height="34" viewBox="0 0 46 34">${PAT('sp' + k)}${k === 0 ? '<rect x="3" y="12" width="40" height="10" rx="1.5" fill="url(#sp0)" stroke="#fff" stroke-opacity=".7"/>' : k === 1 ? '<path d="M3 4h40v9H12v18H3z" fill="url(#sp1)" stroke="#fff" stroke-opacity=".7" stroke-linejoin="round"/>' : '<path d="M3 4h40v27h-9V13H12v18H3z" fill="url(#sp2)" stroke="#fff" stroke-opacity=".7" stroke-linejoin="round"/>'}</svg>`;
+const shapes = () => `<div class="rows">${[['Прямая', 'Один прямоугольный сегмент'], ['Г-образная', 'Угловая столешница из двух сегментов'], ['П-образная', 'Три сегмента: основной и два крыла']].map((s, i) => `<div class="row${i === 1 ? ' on' : ''}"><span class="shp">${shapeIco(i)}</span><span class="tx"><b>${s[0]}</b><small>${s[1]}</small></span>${mark(i === 1)}</div>`).join('')}</div>`;
+const lDia = (w, h) => `<svg width="${w}" height="${h}" viewBox="0 0 300 170">${PAT('ld')}<linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient><path d="M60 22h200v40H100v90H60z" fill="url(#ld)"/><path d="M60 22h200v40H100v90H60z" fill="url(#lg)" stroke="rgba(255,255,255,.8)" stroke-linejoin="round"/><path d="M60 12h200M60 8v8M260 8v8" stroke="#a9d1c2" stroke-width="1.2" fill="none"/><text x="160" y="7" fill="#a9d1c2" font-size="10.5" font-family="Montserrat" font-weight="600" text-anchor="middle">3000</text><path d="M270 22v40M266 22h8M266 62h8" stroke="#a9d1c2" stroke-width="1.2" fill="none"/><text x="284" y="46" fill="#a9d1c2" font-size="10.5" font-family="Montserrat" font-weight="600" text-anchor="middle">600</text><path d="M48 22v130M44 22h8M44 152h8" stroke="#a9d1c2" stroke-width="1.2" fill="none" opacity=".55"/><text x="38" y="92" fill="#a9d1c2" font-size="10.5" font-family="Montserrat" font-weight="600" text-anchor="middle" transform="rotate(-90 38 88)">1800</text><path d="M60 162h40M60 158v8M100 158v8" stroke="#a9d1c2" stroke-width="1.2" fill="none" opacity=".55"/><text x="125" y="166" fill="#a9d1c2" font-size="10.5" font-family="Montserrat" font-weight="600" text-anchor="middle">600</text></svg>`;
+const fld = (l, v, on) => `<label class="fld"><span>${l}</span><div class="inp ${on ? 'on' : ''}"><b>${v}</b><em>мм</em><span class="stp"><i>${ic('up')}</i><i>${ic('chev')}</i></span></div></label>`;
+const sizes = () => `<div class="dia" style="height:${PH ? 150 : 186}px">${lDia(PH ? 250 : 300, PH ? 142 : 170)}</div><div class="fl">Основная часть</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${fld('Длина', '3 000', true)}${fld('Ширина', '600')}</div><div class="fl">Крыло</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${fld('Длина', '1 800')}${fld('Ширина', '600')}</div>`;
+const EDG = [['Прямая', 'Прямой край с лёгким срезом сверху', '<path d="M10 10 H60.4 L64 13.6 V28 H10 Z"/>'], ['Скругление', 'Мягкий закруглённый край', '<path d="M10 10 H56 A8 8 0 0 1 64 18 V28 H10 Z"/>'], ['Скос (фаска)', 'Срез под углом', '<path d="M10 10 H56 L64 18 V28 H10 Z"/>'], ['Фигурная', 'Декоративный профиль', '<path d="M10 10 H50.95 A6.75 6.75 0 0 0 57.7 16.75 V19 H58.6 V19.9 A5.4 5.4 0 0 1 64 25.3 V28 H37 V19 H10 Z"/><path d="M37 19 H57.7" fill="none" stroke-width="1"/>'], ['Подгиб камнем', 'Визуально толстый торец', '<path d="M10 10 H64 V46 H46 V28 H10 Z"/><path d="M46 28 L64 10" fill="none"/>']];
+const edges = () => `<div class="edges">${EDG.map((e, i) => `<div class="edge${i === 1 ? ' on' : ''}">${mark(i === 1)}<svg class="prof" viewBox="6 6 62 44"><defs><linearGradient id="eg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3efe7"/><stop offset="1" stop-color="#c9c1b3"/></linearGradient></defs><g fill="url(#eg${i})" stroke="#fff" stroke-opacity=".9" stroke-width="1" stroke-linejoin="round">${e[2].replace('<path d="M37', '<path stroke-opacity=".6" d="M37')}</g></svg><b>${e[0]}</b><small>${e[1]}</small></div>`).join('')}</div>`;
+const accRow = (ico, t, h, state, open) => `<div class="acc${open ? ' open' : ''}"><div class="acc-h"><span class="ico">${ic(ico)}</span><span class="tx"><b>${t}</b><small>${h}</small></span>${state === 'added' ? `<span class="added" title="Добавлено">${ic('check')}</span>` : ''}<span class="muted">${ic(open ? 'up' : 'chev')}</span></div>${open || ''}</div>`;
+const extras = () => `<div class="rows">${accRow('sink', 'Вырезы под раковину', 'Отверстие под мойку в столешнице', 'added', `<div class="acc-b">${[['Накладная', 'Мойка стоит поверх столешницы'], ['Снизу', 'Мойка закреплена под камнем'], ['Интегрированная', 'Единое целое с камнем, без шва']].map((o, i) => `<div class="opt${i === 1 ? ' on' : ''}">${mark(i === 1)}<span class="tx"><b>${o[0]}</b><small style="display:block;color:#8f948c;font-size:11.5px">${o[1]}</small></span></div>`).join('')}</div>`)}${accRow('hob', 'Варочная панель', 'Вырез под варочную поверхность', 'added')}${accRow('holes', 'Отверстия', 'Под смеситель, розетку или дозатор')}${accRow('bort', 'Бортик', 'Погонный размер бортика')}${accRow('apron', 'Фартук', 'Панель на стену за столешницей')}${PH ? '' : accRow('wall', 'Стеновая панель', 'Панель большой площади на стену')}</div>`;
+const options = () => `<div class="rows">${[['Сложная форма / фигурный рез', 0], ['Дополнительная полировка', 0], ['Подсветка камня', 0], ['Замер на объекте', 1], ['Доставка', 1], ['Монтаж на объекте', 1]].map(o => `<div class="row" style="padding:13px 14px"><span class="tx"><b style="font-weight:500">${o[0]}</b></span><span class="sw2${o[1] ? ' on' : ''}"></span></div>`).join('')}</div>`;
+const result = () => `<div class="hero" style="background-image:url(${stone})"><span class="caps" style="color:#dfe2dc">Calacatta Lincoln · 2,88 м²</span><span class="price" style="margin-top:6px"><span class="approx">≈</span>540 713 ₽<sup>*</sup></span><span style="font-size:11.5px;color:#cfd3cc;margin-top:8px;line-height:1.4">* Для объектов в Москве и Московской области. Цена за весь слэб, остаток ваш.</span></div>
+  <span class="go" style="height:54px;border-radius:16px">Получить расчёт ${ic('send')}</span>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><span class="ghost" style="height:44px;border-radius:13px;font-size:13px;padding:0 12px">${ic('doc')}Скачать паспорт</span><span class="ghost" style="height:44px;border-radius:13px;font-size:13px;padding:0 12px">${ic('home')}Посмотреть в доме</span></div>
+  <div class="disc">Из чего складывается цена <span class="muted">${ic('chev')}</span></div>
+  <div class="fl" style="margin:4px 0 0">Что вы собрали</div>
+  <div class="built">${[['Форма', 'Г-образная'], ['Камень', 'Calacatta Lincoln'], ['Размеры', '3000 × 600 + 1800'], ['Кромка', 'Скругление'], ['Доп. работы', 'Мойка, варочная'], ['Опции', 'Замер и монтаж']].slice(0, PH ? 4 : 6).map(c => `<div class="bc"><span>${c[0]}</span><b>${c[1]}</b><em>Изменить</em></div>`).join('')}</div>`;
+const stonesHtml = () => `<div class="search">${ic('up').replace('<path d="M8 14l4-4 4 4"/>', '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>')}Найти камень: 1 021 в каталоге</div><div class="chips"><span class="chip on">Все</span><span class="chip">Мрамор</span><span class="chip">Кварцит</span><span class="chip">Гранит</span><span class="chip">Оникс</span></div><div class="stones" style="grid-template-columns:repeat(3,1fr)">${[['calacatta-lincoln-new', 'Calacatta Lincoln', 'Мрамор'], ['taj-mahal', 'Taj Mahal', 'Кварцит'], ['panda-black', 'Panda Black', 'Мрамор'], ['statuario-ajax', 'Statuario Ajax', 'Мрамор'], ['dark-emperador-tureckii', 'Dark Emperador', 'Мрамор'], ['patagonia-extra', 'Patagonia Extra', 'Агломерат'], ['ceppo-verde', 'Ceppo Verde', 'Мрамор'], ['arctic-blue', 'Arctic Blue', 'Гранит'], ['delicato-brown', 'Delicato Brown', 'Мрамор']].slice(0, PH ? 6 : 9).map((s, i) => `<div class="st ${i ? '' : 'on'}"><i style="background-image:url(${IMGS}data/images/${s[0]}.webp)"></i><span>${s[1]}<small>${s[2]}</small></span></div>`).join('')}</div>`;
+const BODY = { product: shapes, shape: shapes, stone: stonesHtml, sizes, edge: edges, extras, options, result };
+const views = lights => `<span class="tb ico">${I_.top}</span><span class="tb ico">${I_.front}</span><span class="tb ico">${I_.side}</span><span class="tb ico on">${I_.iso}</span><span class="tb ico">${I_.ruler}</span>` + (lights ? `<span class="sep"></span><div class="seg"><span class="tb">${I_.studio}Студия</span><span class="tb">${I_.day}День</span><span class="tb on">${I_.evening}Вечер</span></div>` : '');
+const I_ = {};
+for (const [k, d] of Object.entries({ top: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M4 9h16" opacity=".55"/>', front: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v7M19 12v7"/>', side: '<path d="M4 9h11l5 3H4z"/><path d="M5 12v7M18 12v7"/>', iso: '<path d="M12 3.5l8 4.5v8l-8 4.5-8-4.5V8z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/>', ruler: '<rect x="3" y="8.5" width="18" height="7" rx="1.5"/><path d="M7 8.5v3M11 8.5v4M15 8.5v3"/>', studio: '<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none" opacity=".35"/>', day: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>', evening: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>' })) I_[k] = `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+const swatch = `background-image:url(${stone})`;
+const isRes = SC === 'result';
+let h = '<div class="bg"></div><div class="shade"></div>';
+if (!PH) {
+  h += `<div class="top"><span class="pill glass"><span class="brand">САЯНМРАМОР</span><span class="muted" style="font-size:12.5px">Калькулятор</span></span>`;
+  h += `<span class="pill glass" style="padding-left:7px${SC === 'product' ? ';box-shadow:inset 0 0 0 1.5px rgba(169,209,194,.7),0 12px 38px rgba(0,0,0,.38)' : ''}"><i class="thumb" style="background-image:url(${prod('stoleshnitsa_kuhnya')})"></i>Столешница на кухню <span class="muted">${ic(SC === 'product' ? 'up' : 'chev')}</span></span>`;
+  h += `<span class="pill glass" style="padding-left:7px"><i class="sw" style="${swatch}"></i>Calacatta Lincoln <span class="muted" style="font-size:12px">Мрамор · Италия</span></span>`;
+  h += `<span class="grow"></span><span class="pill glass">${ic('photo')}Примерить на фото</span><span class="pill glass">${ic('ar')}У себя в комнате</span><span class="round glass">${ic('menu')}</span></div>`;
+  h += `<div class="panel glass glass-deep"><div class="ph"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><span class="caps">Шаг ${cur + 1} из 7</span><span class="muted" style="font-size:12.5px">${isRes ? 'Готово' : 'Далее: ' + ST[cur + 1]}</span></div>${rail()}`;
+  h += `<h2 class="disp" style="margin:20px 0 4px;font-size:22px;font-weight:500">${ST[cur]}</h2><div class="muted" style="font-size:13px">${SUB[cur]}</div></div>`;
+  h += `<div class="pb" style="gap:${SC === 'result' ? 12 : 14}px">${BODY[SC]()}</div>`;
+  if (!isRes) h += `<div class="pf"><span class="ghost">${ic('back')}</span><span class="go">Далее: ${ST[cur + 1]} ${ic('send')}</span></div>`;
+  h += `</div>`;
+  const mid = (W2 - 404 - 36) / 2 + 18;
+  h += `<div class="views glass" style="left:${mid}px;transform:translateX(-50%)">${views(true)}</div>`;
+  if (!isRes) h += `<div class="cost glass" style="bottom:auto;top:84px;left:18px;flex-direction:column;align-items:flex-start;gap:10px;padding:18px 20px 16px"><span class="caps">Ориентировочно</span><span class="price"><span class="approx">≈</span>540 713 ₽<sup>*</sup></span><span class="muted" style="font-size:12.5px">2,88 м² · Москва и область</span><span class="ghost" style="height:40px;margin-top:4px;border-radius:12px;font-size:13px">Из чего цена ${ic('chev')}</span></div>`;
+  if (SC === 'product') h += `<div class="pop glass glass-deep" style="left:232px;top:80px"><div class="caps" style="margin:2px 4px 12px">Что считаем</div><div class="prods">${[['stoleshnitsa_kuhnya', 'Столешницы на кухню'], ['stoleshnitsa_vannaya', 'Столешницы в ванную'], ['podokonnik', 'Подоконники'], ['lestnitsa', 'Лестницы'], ['stupeni', 'Ступени'], ['kaminy', 'Камины'], ['pol', 'Полы'], ['stena', 'Стены'], ['panno', 'Панно'], ['fasad', 'Фасады']].map((p, i) => `<div class="pr ${i ? '' : 'on'}"><i style="background-image:url(${prod(p[0])})"></i><span>${p[1]}</span></div>`).join('')}</div></div>`;
+} else {
+  h += `<div class="top"><span class="pill glass" style="padding-left:6px;height:48px;border-radius:24px;min-width:0;flex:1"><i class="sw" style="${swatch};width:34px;height:34px"></i><span style="line-height:1.2;min-width:0"><b style="display:block;font-size:12.5px;font-weight:600">Calacatta Lincoln</b><span class="muted" style="font-size:11px">Столешница на кухню</span></span><span class="muted" style="margin-left:auto">${ic('chev')}</span></span><span class="round glass">${ic('photo')}</span><span class="round glass">${ic('menu')}</span></div>`;
+  const sheetTop = { sizes: 330, stone: 300, edge: 330, result: 250 }[SC] || 330;
+  h += `<div class="views glass" style="top:${sheetTop - 58}px">${views(false)}</div>`;
+  h += `<div class="glass" style="position:absolute;right:10px;top:${sheetTop - 58}px;padding:5px;border-radius:18px;display:flex;gap:2px"><span class="tb ico" style="width:38px;height:38px">${I_.studio}</span><span class="tb ico" style="width:38px;height:38px">${I_.day}</span><span class="tb ico on" style="width:38px;height:38px">${I_.evening}</span></div>`;
+  h += `<div class="sheet glass glass-deep" style="top:${sheetTop}px"><div class="grab"></div><div class="sb" style="gap:${isRes ? 10 : 12}px">`;
+  h += `<div style="display:flex;align-items:baseline;justify-content:space-between"><h2 class="disp" style="margin:0;font-size:19px;font-weight:500">${ST[cur]}</h2><span class="caps">${cur + 1} / 7</span></div>${rail()}`;
+  h += BODY[SC]();
+  h += `</div>`;
+  if (!isRes) h += `<div class="sf"><div style="flex:1;min-width:0"><span class="price"><span class="approx">≈</span>540 713 ₽<sup>*</sup></span><div class="muted" style="font-size:11.5px;margin-top:5px">2,88 м² · Москва и обл.</div></div><span class="go" style="height:52px;border-radius:16px">Далее ${ic('send')}</span></div>`;
+  h += `</div>`;
+}
+const root = document.getElementById('root');
+root.className = 'root A' + (PH ? ' p' : '');
+root.innerHTML = h;
+})();
+</script>
+
+</body></html>
