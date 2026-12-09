@@ -1593,6 +1593,7 @@
   .scene-round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; padding: 0; color: var(--ink); cursor: pointer; transition: transform 160ms var(--scene-ease); }
   .scene-menu { position: absolute; right: 0; top: 56px; width: 300px; max-height: calc(100dvh - 100px); overflow: auto; border-radius: 20px; padding: 8px; display: flex; flex-direction: column; background: var(--scene-deep); }
   .scene-menu[hidden] { display: none; }
+  .scene-home { display: none; }
   .scene-menu a { padding: 11px 14px; border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 14px; }
   .scene-menu a:hover, .scene-menu a:focus-visible { background: rgba(255, 255, 255, 0.07); outline: none; }
 
@@ -1792,7 +1793,26 @@
     position: fixed; z-index: 9; bottom: 84px; left: calc((100vw - var(--scene-panel-w) - 18px) / 2); transform: translateX(-50%);
     display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 11px; border-radius: 15px; font-size: 13px; white-space: nowrap; margin: 0;
   }
-  body.scene .scene-hint[hidden] { display: none; }
+  body.scene .scene-hint[hidden], body.scene.scene-model-empty .scene-hint { display: none; }
+  /* The empty 3D: what to do now, large, in the middle of the free space, an arrow to the panel. */
+  body.scene .scene-empty {
+    position: fixed; z-index: 8; top: var(--scene-top); bottom: 150px; left: 18px; right: calc(var(--scene-panel-w) + 36px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 0 24px;
+    text-align: center; pointer-events: none; animation: scene-empty-in 520ms var(--scene-ease) both;
+  }
+  .scene-empty-art { width: 168px; height: auto; margin-bottom: 22px; fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.2; stroke-linejoin: round; stroke-dasharray: 5 6; animation: scene-empty-dash 2.4s linear infinite; }
+  .scene-empty-art .scene-empty-top { fill: rgba(169, 209, 194, 0.07); }
+  .scene-empty-step { margin: 0 0 10px; color: var(--scene-accent); font: 600 11.5px/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; }
+  .scene-empty-title { margin: 0; max-width: 520px; color: var(--ink); font: 600 clamp(26px, 2.6vw, 38px)/1.12 var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+  .scene-empty-text { margin: 14px 0 0; max-width: 400px; color: var(--muted); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+  .scene-empty-point {
+    display: inline-flex; align-items: center; gap: 10px; margin: 26px 0 0; padding: 10px 14px 10px 16px; border-radius: 14px;
+    background: rgba(127, 166, 152, 0.14); border: 1px solid rgba(169, 209, 194, 0.22); color: var(--accent-ink); font-size: 14px; font-weight: 500;
+  }
+  .scene-empty-arrow { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; animation: scene-empty-nudge 1.6s var(--scene-ease) infinite; }
+  @keyframes scene-empty-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes scene-empty-dash { to { stroke-dashoffset: -22; } }
+  @keyframes scene-empty-nudge { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(6px); } }
   .scene-i { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(127, 166, 152, 0.22); color: var(--scene-accent); font: 700 11.5px/1 var(--font); }
 
   /* Narrower screens: shorter top bar. */
@@ -1808,6 +1828,7 @@
   @media (prefers-reduced-motion: reduce) {
     .scene-pill, .scene-round, .scene-cost-toggle, body.scene .scene-dock .viewer-controls button, body.scene .scene-actions .viewer-ar { transition: none; }
     .scene-products, .scene-veil, .scene-cost-more { animation: none !important; }
+    body.scene .scene-empty, .scene-empty-art, .scene-empty-arrow { animation: none !important; }
   }
   /* «Камень»: search, the kinds, photos three in a row; the old field and preview hide. */
   .scene-stones { display: none; }
@@ -2039,7 +2060,11 @@
     .scene-brand, .scene-top #sceneStoneChip { display: none; }
     .scene-pill { height: 44px; }
     .scene-round { width: 44px; height: 44px; }
-    .scene-chip { max-width: calc(100vw - 20px - 3 * 52px); padding-right: 12px; }
+    .scene-top .scene-home { display: grid; }
+    /* the chip gives room to «домой», «≡» and the 3D's round buttons on the right, only those shown */
+    .scene-chip { max-width: calc(100vw - 20px - 4 * 52px); padding-right: 12px; }
+    body.scene:not(:has(#viewerAr:not([hidden]))) .scene-chip, body.scene:not(:has(#viewerPhoto:not([hidden]))) .scene-chip { max-width: calc(100vw - 20px - 3 * 52px); }
+    body.scene:not(:has(#viewerAr:not([hidden]), #viewerPhoto:not([hidden]))) .scene-chip { max-width: calc(100vw - 20px - 2 * 52px); }
     .scene-chip-thumb { width: 30px; height: 30px; border-radius: 9px; }
     .scene-chip-text { flex-direction: column; align-items: flex-start; gap: 3px; }
     .scene-chip-name { max-width: 100%; font-size: 13px; line-height: 1.15; }
@@ -2118,6 +2143,17 @@
     body.scene .scene-dock .viewer-controls button { padding: 0; width: 36px; min-width: 36px; height: 36px; }
     body.scene .scene-hint { left: 50%; bottom: calc(48dvh + 66px); white-space: normal; width: max-content; max-width: calc(100vw - 40px); transition: opacity 200ms ease; }
     body.scene.scene-sheet-high .scene-dock, body.scene.scene-sheet-high .scene-hint { opacity: 0; pointer-events: none; }
+    /* the empty 3D: between the top bar and the views (the page sets its bottom), the arrow down to the sheet */
+    body.scene .scene-empty { left: 10px; right: 10px; bottom: calc(48dvh + 62px); padding: 0 16px; }
+    body.scene.scene-sheet-high .scene-empty { opacity: 0; }
+    .scene-empty-art { width: 112px; margin-bottom: 12px; }
+    .scene-empty-step { margin-bottom: 8px; font-size: 10.5px; }
+    .scene-empty-title { font-size: clamp(21px, 6.2vw, 26px); }
+    .scene-empty-text { margin-top: 8px; font-size: 13.5px; line-height: 1.45; }
+    .scene-empty-point { margin-top: 14px; padding: 8px 12px 8px 14px; font-size: 13px; }
+    .scene-empty-arrow { transform: rotate(90deg); animation-name: scene-empty-nudge-down; }
+    @keyframes scene-empty-nudge-down { 0%, 100% { transform: rotate(90deg) translateX(0); } 45% { transform: rotate(90deg) translateX(5px); } }
+    @media (max-height: 700px) { .scene-empty-art, .scene-empty-text { display: none; } }
 
     body.scene .scene-products .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     body.scene .scene-products-title { font-size: 19px; }
@@ -2212,6 +2248,8 @@
      «≡» is the site's menu (the links of #siteNav above, listed by script). -->
 <div class="scene-top" id="sceneTop">
   <a class="scene-pill scene-glass scene-brand" href="/sayanmramor-site/index.html"><b>САЯНМРАМОР</b><span>Калькулятор</span></a>
+  <!-- A phone has no room for the name above: a round «домой» in its place (2026-12-09, the owner). -->
+  <a class="scene-round scene-glass scene-home" href="/sayanmramor-site/index.html" aria-label="На главную сайта" title="На главную"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2L12 4.5l8 6.7"/><path d="M6.2 9.6V19h4.3v-5h3v5h4.3V9.6"/></svg></a>
   <button type="button" class="scene-pill scene-glass scene-chip" id="sceneProductChip" aria-expanded="false" aria-controls="productGrid"><img class="scene-chip-thumb" id="sceneProductThumb" alt="" hidden><span class="scene-chip-text"><span class="scene-chip-name" id="sceneProductName">Выберите изделие</span><small class="scene-chip-sub" id="sceneProductStone" hidden></small></span><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg></button>
   <button type="button" class="scene-pill scene-glass scene-chip" id="sceneStoneChip" hidden><span class="scene-chip-swatch" id="sceneStoneSwatch"></span><span class="scene-chip-text"><span class="scene-chip-name" id="sceneStoneName"></span><small class="scene-chip-meta" id="sceneStoneMeta"></small></span></button>
   <span class="scene-grow"></span>
@@ -2923,6 +2961,15 @@
                   <canvas id="viewerCanvas"></canvas>
                 </div>
                 <p class="scene-hint scene-glass" id="sceneHint" hidden><span class="scene-i" aria-hidden="true">i</span>Крутите изделие пальцем или мышью, колесо приближает</p>
+                <!-- The empty 3D (2026-12-09, the owner): until the sizes are in there is no model,
+                     so the middle of the screen says what to do now and points to the panel. -->
+                <div class="scene-empty" id="sceneEmpty" hidden>
+                  <svg class="scene-empty-art" viewBox="0 0 160 96" aria-hidden="true"><path class="scene-empty-top" d="M80 12L144 44L80 76L16 44Z"/><path d="M16 44v8l64 32 64-32v-8M80 76v8"/></svg>
+                  <p class="scene-empty-step" id="sceneEmptyStep"></p>
+                  <p class="scene-empty-title" id="sceneEmptyTitle"></p>
+                  <p class="scene-empty-text" id="sceneEmptyText"></p>
+                  <p class="scene-empty-point"><span id="sceneEmptyWhere"></span><svg class="scene-empty-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></p>
+                </div>
                 <div class="scene-dock scene-glass" id="sceneDock">
                 <div class="viewer-controls scene-glass">
                   <button type="button" data-view="top" aria-label="Сверху"><svg class="scene-ico" viewBox="0 0 24 24" aria-hidden="true"><path class="scene-face" d="M12 3l8 4.5L12 12 4 7.5z" fill="currentColor" stroke="none" opacity=".8"/><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9"/></svg><span class="scene-tb-label">Сверху</span></button>
@@ -3080,7 +3127,7 @@
 <script src="passport-model.js?v=44779720"></script>
 <script src="passport-pdf.js?v=880d1d48"></script>
 <!-- IMPORTMAP -->
-<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=71ffbd54","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=22fffb54","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=6e18ddc4"}}</script>
+<script type="importmap">{"imports":{"./visualizer/ar-view.js":"./visualizer/ar-view.js?v=725e670d","./visualizer/photo-fit-render.js":"./visualizer/photo-fit-render.js?v=71ffbd54","./visualizer/photo-fit.js":"./visualizer/photo-fit.js?v=901ba001","./visualizer/three-scene.js":"./visualizer/three-scene.js?v=6e18ddc4"}}</script>
 <!-- /IMPORTMAP -->
 <script type="module" src="visualizer/three-scene.js?v=6e18ddc4"></script>
 <script>
@@ -3776,6 +3823,9 @@
   const sceneMenu = document.getElementById('sceneMenu');
   const sceneHint = document.getElementById('sceneHint');
   const scenePhone = window.matchMedia('(max-width: 900px)');
+  // The empty 3D (no model until the sizes are in): the step it is on and whether the scene has nothing.
+  const sceneEmpty = document.getElementById('sceneEmpty');
+  const sceneEmptyState = { modelEmpty: false, drawn: false, step: null, count: 0 };
   const sceneSheet = { height: 'low', dragging: false };
   // The view's own step names (step-engine.js STEP_LABELS stay as they are).
   const SCENE_STEP_LABELS = { material: 'Камень' };
@@ -4492,6 +4542,38 @@
     document.getElementById('sceneRailCount').textContent = 'Шаг ' + active.position + ' из ' + progress.length;
     document.getElementById('sceneRailNext').textContent = next ? 'Далее: ' + sceneStepLabel(next) : 'Готово';
     document.getElementById('sceneNextTo').textContent = next ? ': ' + sceneStepLabel(next) : '';
+    sceneEmptyState.step = active;
+    sceneEmptyState.count = progress.length;
+    renderSceneEmpty();
+  }
+
+  // «Сцена», the empty 3D (2026-12-09, the owner: a client who has just picked a product
+  // saw an empty screen): while there is no model, the middle of the screen names the
+  // step to do now, large, and points to the panel (right; on a phone, down to the sheet).
+  function sceneEmptyTitle(step) {
+    if (step.id === 'shape') return 'Выберите форму';
+    if (step.id === 'material') return 'Выберите камень';
+    if (step.id === 'dimensions') return 'Укажите размеры';
+    const label = sceneStepLabel(step);
+    if (step.id === 'type') {
+      if (label === 'Укладка пола') return 'Выберите укладку пола';
+      if (/^Тип/.test(label)) return 'Выберите т' + label.slice(1);
+    }
+    return label;
+  }
+  function renderSceneEmpty() {
+    const { step, count, modelEmpty } = sceneEmptyState;
+    const show = viewerReady && modelEmpty && !!selectedProductKey && !!step && step.id !== 'review';
+    sceneEmpty.hidden = !show;
+    document.body.classList.toggle('scene-model-empty', show);
+    if (!show) return;
+    document.getElementById('sceneEmptyStep').textContent = 'Шаг ' + step.position + ' из ' + count;
+    document.getElementById('sceneEmptyTitle').textContent = sceneEmptyTitle(step);
+    document.getElementById('sceneEmptyText').textContent =
+      step.id === 'dimensions' ? 'Как только размеры будут заполнены, изделие появится здесь в 3D - сразу в выбранном камне.'
+        : step.id === 'material' ? 'Потом укажете размеры - и изделие появится здесь в 3D, сразу в этом камне.'
+          : 'Дальше выберете камень и укажете размеры - и изделие появится здесь в 3D.';
+    document.getElementById('sceneEmptyWhere').textContent = (step.id === 'dimensions' ? 'Поля' : 'Варианты') + ' - в панели ' + (scenePhone.matches ? 'ниже' : 'справа');
   }
 
   function renderStepProgress(progress) {
@@ -5470,7 +5552,11 @@
     sceneCostMore.hidden = !open;
     sceneCostToggle.setAttribute('aria-expanded', String(open));
   });
-  // The site's menu: the links of the site header (#siteNav), one list.
+  // The site's menu: «Главная» first, then the links of the site header (#siteNav), one list.
+  const sceneMenuHome = document.createElement('a');
+  sceneMenuHome.href = '/sayanmramor-site/index.html';
+  sceneMenuHome.textContent = 'Главная';
+  sceneMenu.appendChild(sceneMenuHome);
   document.querySelectorAll('#siteNav a[href]').forEach(a => {
     const link = document.createElement('a');
     link.href = a.getAttribute('href');
@@ -5510,11 +5596,12 @@
     const free = window.innerHeight - top;
     document.getElementById('sceneDock').style.bottom = (free + 10) + 'px';
     sceneHint.style.bottom = (free + 66) + 'px';
+    sceneEmpty.style.bottom = (free + 62) + 'px';
   }
   function setSceneSheet(height) {
     sceneSheet.height = height === 'high' ? 'high' : 'low';
     document.body.classList.toggle('scene-sheet-high', sceneSheet.height === 'high');
-    if (!scenePhone.matches) { sceneSheetEl.style.top = ''; document.getElementById('sceneDock').style.bottom = ''; sceneHint.style.bottom = ''; return; }
+    if (!scenePhone.matches) { sceneSheetEl.style.top = ''; document.getElementById('sceneDock').style.bottom = ''; sceneHint.style.bottom = ''; sceneEmpty.style.bottom = ''; return; }
     placeSceneSheet(sceneSheetTops()[sceneSheet.height], true);
   }
   (function sceneSheetDrag() {
@@ -5593,7 +5680,7 @@
     if (!scenePhone.matches || e.target.closest('#sceneCostMore, a, button')) return;
     sceneCostToggle.click();
   });
-  scenePhone.addEventListener('change', () => setSceneSheet(sceneSheet.height));
+  scenePhone.addEventListener('change', () => { setSceneSheet(sceneSheet.height); renderSceneEmpty(); });
   window.addEventListener('resize', () => { if (scenePhone.matches && !sceneSheet.dragging) placeSceneSheet(sceneSheetTops()[sceneSheet.height], false); });
   setSceneSheet(sceneSheet.height);
 
@@ -5836,6 +5923,9 @@
       breakdown.innerHTML = '';
       updatedAtOut.textContent = '';
       infoBlock.style.display = 'none';
+      // the 3D is not updated without sizes: empty until it has once drawn the product
+      sceneEmptyState.modelEmpty = !sceneEmptyState.drawn;
+      renderSceneEmpty();
       return { state: null, outcome: { kind: 'incomplete' } };
     }
     dimError.style.display = 'none';
@@ -5853,6 +5943,10 @@
       const geometryModel = GeometryModel.buildGeometryModel(constructorState);
       const materialDescriptor = MaterialAdapter.resolveMaterial(constructorState.stone, constructorState.bookmatchMode);
       window.ThreeScene.update(geometryModel, materialDescriptor);
+      // the same layout the 3D draws: no bounds = nothing on screen yet
+      sceneEmptyState.modelEmpty = !window.SceneLayout.buildSceneLayout(geometryModel).bounds;
+      if (!sceneEmptyState.modelEmpty) sceneEmptyState.drawn = true;
+      renderSceneEmpty();
       document.getElementById('viewerEdge').hidden = !window.ThreeScene.canShowEdge();
       updateViewerRoom();
       updateViewerAr();

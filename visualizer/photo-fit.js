@@ -194,10 +194,21 @@ const STYLE = `
 .pfit-row .pfit-go { flex: 1; }
 .pfit-row .pfit-ghost { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .pfit-done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
-.pfit-done-ico { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(180deg, #33644f, var(--pf-verde)); color: #fff; box-shadow: 0 10px 30px rgba(20, 48, 38, 0.5); }
-.pfit-done-ico .pfit-ico { width: 28px; height: 28px; stroke-width: 2; }
-.pfit-done-title { max-width: 440px; text-wrap: balance; margin: 6px 0 0; font: 500 17px/1.35 var(--font-display, sans-serif); letter-spacing: -0.01em; }
-.pfit-done .pfit-note { max-width: 380px; font-size: 13.5px; line-height: 1.5; }
+/* «Отправлено» (2026-12-09, the owner: like a premium app): a soft glow, the circle springs in,
+   two waves run out of it, the tick draws itself, then the words rise one after the other */
+.pfit-done::before { content: ''; position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -300px 0 0 -260px; border-radius: 50%; background: radial-gradient(closest-side, rgba(51, 100, 79, 0.28), rgba(51, 100, 79, 0)); pointer-events: none; animation: pfit-done-glow 900ms ease-out both; }
+.pfit-done-ico { position: relative; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(180deg, #3a705a, var(--pf-verde)); color: #fff; box-shadow: 0 14px 36px rgba(20, 48, 38, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18); animation: pfit-done-pop 640ms linear(0, 0.25 8%, 0.82 22%, 1.08 36%, 1.1 42%, 1.02 58%, 0.99 72%, 1) both; }
+.pfit-done-ico::before, .pfit-done-ico::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(169, 209, 194, 0.55); opacity: 0; animation: pfit-done-wave 1100ms cubic-bezier(0.2, 0.7, 0.3, 1) 180ms both; }
+.pfit-done-ico::after { animation-delay: 380ms; }
+.pfit-done-ico svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pfit-done-tick { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pfit-done-draw 420ms cubic-bezier(0.65, 0, 0.35, 1) 260ms both; }
+.pfit-done-title { max-width: 440px; text-wrap: balance; margin: 10px 0 0; font: 500 19px/1.35 var(--font-display, sans-serif); letter-spacing: -0.01em; animation: pfit-done-rise 520ms cubic-bezier(0.23, 1, 0.32, 1) 420ms both; }
+.pfit-done .pfit-note { max-width: 380px; font-size: 13.5px; line-height: 1.5; animation: pfit-done-rise 520ms cubic-bezier(0.23, 1, 0.32, 1) 520ms both; }
+@keyframes pfit-done-glow { from { opacity: 0; transform: scale(0.6); } }
+@keyframes pfit-done-pop { from { transform: scale(0.3); opacity: 0; } 12% { opacity: 1; } }
+@keyframes pfit-done-wave { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes pfit-done-draw { to { stroke-dashoffset: 0; } }
+@keyframes pfit-done-rise { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } }
 
 /* things that come and go: softly */
 @starting-style {
@@ -249,6 +260,7 @@ const STYLE = `
 @media (prefers-reduced-motion: reduce) {
   .pfit, .pfit * { animation-duration: 0.01ms !important; }
   .pfit-hint.busy .pfit-i { animation: pfit-spin 1400ms linear infinite !important; }
+  .pfit-done::before, .pfit-done-ico::before, .pfit-done-ico::after { animation: none; opacity: 0; }
   .pfit :is(.pfit-tool, .pfit-ghost, .pfit-go, .pfit-x, .pfit-again, .pfit-chipbtn):active:not(:disabled) { transform: none; }
   @starting-style {
     .pfit-tray, .pfit-extras, .pfit-send, .pfit-bar { transform: none; }
@@ -294,6 +306,12 @@ const ICON = {
 const icon = (name, cls) => {
   const n = svgEl('svg', { class: 'pfit-ico' + (cls ? ' ' + cls : ''), viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
   n.innerHTML = ICON[name];
+  return n;
+};
+// «Отправлено»: the tick that draws itself (pathLength 1: the dash animation is the same at any size)
+const doneTick = () => {
+  const n = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+  n.appendChild(svgEl('path', { class: 'pfit-done-tick', d: 'M6 12.6l4 4L18.2 8', pathLength: '1' }));
   return n;
 };
 // a control's words: the long ones, and the short ones a narrow screen shows (its name stays the long one)
@@ -783,7 +801,7 @@ export function openPhotoFit(opts) {
       el('div', { class: 'pfit-row' }, [backBtn, goBtn]),
     ]);
     const done = el('div', { class: 'pfit-done', hidden: true }, [
-      el('span', { class: 'pfit-done-ico', 'aria-hidden': 'true' }, [icon('check')]),
+      el('span', { class: 'pfit-done-ico', 'aria-hidden': 'true' }, [doneTick()]),
       el('p', { class: 'pfit-done-title', text: TEXT.done }), el('p', { class: 'pfit-note', text: TEXT.doneLead }),
     ]);
     stage.append(form, done);
@@ -842,6 +860,8 @@ export function openPhotoFit(opts) {
             [form, view, pick, bar, hint, tray, extrasRow, againLabel].forEach(n => { n.hidden = true; });
             hideSend = null;
             done.hidden = false;
+            // a short tap in the hand where the phone can (Android); nothing elsewhere
+            if (navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate(18);
             xBtn.focus();
           }, () => say(h.failed || TEXT.sendFailed, true))
           .finally(() => { goBtn.disabled = false; goBtn.textContent = TEXT.sendGo; });
