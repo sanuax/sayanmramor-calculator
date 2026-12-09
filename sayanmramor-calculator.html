@@ -4570,10 +4570,10 @@
     document.getElementById('sceneEmptyStep').textContent = 'Шаг ' + step.position + ' из ' + count;
     document.getElementById('sceneEmptyTitle').textContent = sceneEmptyTitle(step);
     document.getElementById('sceneEmptyText').textContent =
-      step.id === 'dimensions' ? 'Как только размеры будут заполнены, изделие появится здесь в 3D - сразу в выбранном камне.'
-        : step.id === 'material' ? 'Потом укажете размеры - и изделие появится здесь в 3D, сразу в этом камне.'
-          : 'Дальше выберете камень и укажете размеры - и изделие появится здесь в 3D.';
-    document.getElementById('sceneEmptyWhere').textContent = (step.id === 'dimensions' ? 'Поля' : 'Варианты') + ' - в панели ' + (scenePhone.matches ? 'ниже' : 'справа');
+      step.id === 'dimensions' ? 'Как только размеры будут заполнены, изделие появится здесь в 3D\u00a0- сразу в выбранном камне.'
+        : step.id === 'material' ? 'Потом укажете размеры\u00a0- и изделие появится здесь в 3D, сразу в этом камне.'
+          : 'Дальше выберете камень и укажете размеры\u00a0- и изделие появится здесь в 3D.';
+    document.getElementById('sceneEmptyWhere').textContent = (step.id === 'dimensions' ? 'Поля' : 'Варианты') + '\u00a0- в панели ' + (scenePhone.matches ? 'ниже' : 'справа');
   }
 
   function renderStepProgress(progress) {
