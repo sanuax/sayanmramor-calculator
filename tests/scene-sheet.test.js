@@ -40,3 +40,33 @@ test('the page loads the sheet, has its handle, one price, and a bottom row clea
   assert.ok(css.includes('@media (max-width: 900px)'), 'the phone rules');
   assert.match(phone, /body\.scene \.configurator-columns \.scene-cost \{[^}]*env\(safe-area-inset-bottom\)/);
 });
+
+// 2026-12-10, the owner's iPhone screenshots: «Нужно уточнить у менеджера» ran over «Назад»
+// and «Далее» (a tap on «Далее» opened «Из чего цена» instead), the warning hid the size
+// fields, and after the keyboard the views bar sat inside the sheet.
+const phoneCss = () => {
+  const css = html.slice(html.indexOf('/* ===== «Сцена»'), html.lastIndexOf('</style>'));
+  return css.slice(css.indexOf('@media (max-width: 900px)'));
+};
+const pageFn = name => { const i = html.indexOf('function ' + name + '('); assert.ok(i > 0, name); return html.slice(i, html.indexOf('\n  }\n', i)); };
+
+test('phone: a price that is words, not a sum, wraps in its own cell and never runs over the buttons', () => {
+  assert.match(pageFn('setPriceValue'), /priceOut\.classList\.toggle\('is-note', !approx\);/);
+  assert.match(phoneCss(), /body\.scene \.scene-cost \.result-price \{[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;/);
+  assert.match(phoneCss(), /body\.scene \.scene-cost \.result-price\.placeholder, body\.scene \.scene-cost \.result-price\.is-note \{[^}]*white-space: normal;/);
+});
+
+test('phone: the sheet hangs from the bottom like the views above it, so a new screen height moves them together', () => {
+  const place = pageFn('placeSceneSheet');
+  assert.match(place, /sceneSheetEl\.style\.height = free \+ 'px';/);
+  assert.doesNotMatch(place, /style\.top = /);
+  assert.match(phoneCss(), /body\.scene \.configurator-main\.scene-panel \{[^}]*top: auto;[^}]*height: 48dvh;/);
+  assert.match(phoneCss(), /scene-panel\.is-settling \{ transition: height 320ms/);
+  assert.match(html, /window\.visualViewport\.addEventListener\('resize', replaceSceneSheet\)/, 'the keyboard going away puts the sheet back');
+});
+
+test('phone: the warning keeps its own strip over the bottom row, the step ends above it', () => {
+  assert.match(html, /document\.body\.style\.setProperty\('--scene-warn-h', warningOut\.offsetHeight \+ 'px'\)/);
+  assert.match(phoneCss(), /\.step-viewport \{ margin-bottom: calc\(var\(--scene-warn-h, 64px\) \+ 12px\); \}/);
+  assert.doesNotMatch(phoneCss(), /\.step-viewport \{ padding-bottom: 76px; \}/);
+});

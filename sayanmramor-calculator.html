@@ -2075,11 +2075,12 @@
     body.scene .scene-actions .viewer-ar span { display: none; }
     body.scene .scene-actions .viewer-ar-note { position: fixed; top: 62px; left: 10px; right: 10px; width: auto; }
 
-    /* the sheet: the page sets its top (low 52% of the screen, high 72 px) */
+    /* the sheet: hangs from the bottom, the page sets its height (its top low at 52% of the
+       screen, high at 72 px), as the views above it hang from the bottom too */
     body.scene .configurator-main.scene-panel {
-      top: 52dvh; left: 0; right: 0; bottom: 0; width: auto; border-radius: 26px 26px 0 0; border-bottom: 0;
+      top: auto; left: 0; right: 0; bottom: 0; height: 48dvh; width: auto; border-radius: 26px 26px 0 0; border-bottom: 0;
     }
-    body.scene .configurator-main.scene-panel.is-settling { transition: top 320ms var(--scene-drawer); }
+    body.scene .configurator-main.scene-panel.is-settling { transition: height 320ms var(--scene-drawer); }
     .scene-sheet-grab { display: grid; place-items: center; flex: none; height: 26px; touch-action: none; cursor: grab; }
     body.scene .scene-rail-wrap { touch-action: none; }
     .scene-sheet-grab span { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
@@ -2107,18 +2108,23 @@
       background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
     }
     body.scene .scene-cost .result-label, body.scene .scene-cost .scene-cost-toggle { display: none; }
-    body.scene .scene-cost .result-price { font-size: clamp(16px, 5.4vw, 21px); white-space: nowrap; }
-    body.scene .scene-cost .result-price.placeholder {
+    /* the price stays in its cell: a long one is cut, never runs over «Назад» and «Далее»
+       (2026-12-10: «Нужно уточнить у менеджера» did, and a tap on «Далее» opened «Из чего цена») */
+    body.scene .scene-cost .result-price { font-size: clamp(16px, 5.4vw, 21px); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    /* words in place of a sum (the hint, «Нужно уточнить у менеджера»): two lines in the cell */
+    body.scene .scene-cost .result-price.placeholder, body.scene .scene-cost .result-price.is-note {
       font-size: 12.5px; line-height: 1.3; white-space: normal; overflow: hidden;
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
     }
+    body.scene .scene-cost .result-price.is-note { font-size: 14px; line-height: 1.25; }
     body.scene .scene-area { margin: 2px 0 0; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* the warning: a warm strip just over the bottom row; the step scrolls clear of it */
+    /* the warning: a warm strip just over the bottom row; the step ends above it (the page
+       measures the strip into --scene-warn-h), so it never covers a field */
     body.scene .scene-cost .warning-box {
       position: fixed; z-index: 11; left: 10px; right: 10px; bottom: calc(var(--scene-row) + env(safe-area-inset-bottom) + 6px);
       padding: 8px 12px; font-size: 12.5px; line-height: 1.4; background: #2c241f; border-color: rgba(240, 167, 127, 0.4);
     }
-    body.scene:has(#warningOut[style*="block"]) .configurator-columns:not(.is-result) .step-viewport { padding-bottom: 76px; }
+    body.scene:has(#warningOut[style*="block"]) .configurator-columns:not(.is-result) .step-viewport { margin-bottom: calc(var(--scene-warn-h, 64px) + 12px); }
     .scene-cost-more {
       position: fixed; z-index: 12; left: 0; right: 0; bottom: calc(var(--scene-row) + env(safe-area-inset-bottom)); max-height: 62dvh; overflow: auto;
       padding: 18px 18px 20px; border-radius: 22px 22px 0 0; background: #1b201d; border-top: 1px solid rgba(255, 255, 255, 0.09);
@@ -5460,6 +5466,7 @@
   function setPriceHint(text) {
     priceOut.textContent = text;
     priceOut.classList.add('placeholder');
+    priceOut.classList.remove('is-note');
     priceRegionNote.hidden = true;
   }
 
@@ -5474,6 +5481,8 @@
       const mark = sign => Object.assign(document.createElement('span'), { className: 'scene-approx', textContent: sign });
       priceOut.replaceChildren(mark('≈'), ' ' + approx[1], mark('*'));
     }
+    // Words, not a sum («Нужно уточнить у менеджера»): set as words, not as a big number.
+    priceOut.classList.toggle('is-note', !approx);
     priceOut.classList.remove('placeholder');
     priceRegionNote.hidden = !text.endsWith('*');
   }
@@ -5592,8 +5601,11 @@
   // where it points (SceneSheet.snap). The dock and the hint ride above the sheet.
   function placeSceneSheet(top, animate) {
     sceneSheetEl.classList.toggle('is-settling', !!animate);
-    sceneSheetEl.style.top = top + 'px';
     const free = window.innerHeight - top;
+    // The sheet hangs from the bottom by its height, like the dock, the hint and the empty 3D
+    // above it: when the screen's height changes and no resize comes (an iPhone after its
+    // keyboard, 2026-12-10), they move together and the views never sit inside the sheet.
+    sceneSheetEl.style.height = free + 'px';
     document.getElementById('sceneDock').style.bottom = (free + 10) + 'px';
     sceneHint.style.bottom = (free + 66) + 'px';
     sceneEmpty.style.bottom = (free + 62) + 'px';
@@ -5601,7 +5613,7 @@
   function setSceneSheet(height) {
     sceneSheet.height = height === 'high' ? 'high' : 'low';
     document.body.classList.toggle('scene-sheet-high', sceneSheet.height === 'high');
-    if (!scenePhone.matches) { sceneSheetEl.style.top = ''; document.getElementById('sceneDock').style.bottom = ''; sceneHint.style.bottom = ''; sceneEmpty.style.bottom = ''; return; }
+    if (!scenePhone.matches) { sceneSheetEl.style.height = ''; document.getElementById('sceneDock').style.bottom = ''; sceneHint.style.bottom = ''; sceneEmpty.style.bottom = ''; return; }
     placeSceneSheet(sceneSheetTops()[sceneSheet.height], true);
   }
   (function sceneSheetDrag() {
@@ -5655,7 +5667,7 @@
     });
   })();
   sceneSheetEl.addEventListener('transitionend', e => {
-    if (e.target === sceneSheetEl && e.propertyName === 'top') { sceneSheetEl.classList.remove('is-settling'); updateSceneInsets(); }
+    if (e.target === sceneSheetEl && e.propertyName === 'height') { sceneSheetEl.classList.remove('is-settling'); updateSceneInsets(); }
   });
   // A size field: the sheet goes high and the field stands clear of the bottom row
   // and of the keyboard (visualViewport is the part the keyboard leaves).
@@ -5681,7 +5693,12 @@
     sceneCostToggle.click();
   });
   scenePhone.addEventListener('change', () => { setSceneSheet(sceneSheet.height); renderSceneEmpty(); });
-  window.addEventListener('resize', () => { if (scenePhone.matches && !sceneSheet.dragging) placeSceneSheet(sceneSheetTops()[sceneSheet.height], false); });
+  const replaceSceneSheet = () => { if (scenePhone.matches && !sceneSheet.dragging) placeSceneSheet(sceneSheetTops()[sceneSheet.height], false); };
+  window.addEventListener('resize', replaceSceneSheet);
+  // an iPhone's keyboard and toolbar change the visual viewport, not always with a window resize
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', replaceSceneSheet);
+  // the warning's strip: the step ends above it (--scene-warn-h, 0 while it is hidden)
+  if (window.ResizeObserver) new ResizeObserver(() => document.body.style.setProperty('--scene-warn-h', warningOut.offsetHeight + 'px')).observe(warningOut);
   setSceneSheet(sceneSheet.height);
 
   // ---- «Сцена»: the stones as a grid in the stone step (stone-grid.js). A tap on a photo
