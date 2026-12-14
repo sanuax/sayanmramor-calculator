@@ -41,3 +41,13 @@ test('the page builds the cards from picture()', () => {
   const page = fs.readFileSync(path.join(root, 'sayanmramor-calculator.html'), 'utf8');
   assert.ok(page.includes('ProductIcons.picture(key)'));
 });
+
+// 2026-12-14, the owner («А. Графит»): the pictures for the dark calculator -- the studio's floor and the
+// plaster in graphite, the stone the lightest thing in the frame; the card's loading tone is the rendered floor.
+test('the studio renders «Графит» by default, and the card waits in the same tone', () => {
+  const studio = fs.readFileSync(path.join(root, 'scripts', 'icon-studio', 'studio.js'), 'utf8');
+  assert.match(studio, /floor:\s*0x454a47,/);
+  assert.match(studio, /plaster:\s*0x8c908d,/);
+  const page = fs.readFileSync(path.join(root, 'sayanmramor-calculator.html'), 'utf8');
+  assert.match(page, /--ps-bg: #2b312a;/);
+});

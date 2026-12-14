@@ -28,11 +28,13 @@ const CONCEPT = q.get('concept') || 'plaster';
 const RULES = {
   camera: { vfovDeg: 12, elevationDeg: 21, azimuthDeg: 22, fill: 0.70 }, // ≈ 115 мм экв., 3/4 справа
   key:    { azimuthDeg: -68, elevationDeg: 56, radiusDeg: 20, color: 0xfff8f1, intensity: 2.8 },
-  fill:   { azimuthDeg: 30, elevationDeg: 22, radiusDeg: 30, color: 0xf6f7f8, intensity: 1.25 }, // «отражатель» со стороны камеры
-  dome:   { color: 0xf3f4f6, intensity: 1.15 },
+  fill:   { azimuthDeg: 30, elevationDeg: 22, radiusDeg: 30, color: 0xf6f7f8, intensity: 1.0 }, // «отражатель» со стороны камеры
+  dome:   { color: 0xf3f4f6, intensity: 0.9 },
   rim:    { azimuthDeg: 180, elevationDeg: 28, spreadDeg: 50, color: 0xffffff, intensity: 0.3 },
-  floor:  0xe9e9e7,          // бесшовный «циклорама»-пол; горизонт в кадр не попадает
-  plaster: 0xf4f2ee,         // всё, что не изделие (опоры, стены), — матовый гипс без деталей
+  // «Графит» (владелец, 2026-12-14): под тёмный калькулятор. Пол в тон карточки (в кадре #2b312a),
+  // гипс средне-серый, чтобы форма читалась, а самым светлым в кадре оставался камень. Было: 0xe9e9e7 / 0xf4f2ee.
+  floor:  0x454a47,          // бесшовный «циклорама»-пол; горизонт в кадр не попадает
+  plaster: 0x8c908d,         // всё, что не изделие (опоры, стены), — матовый гипс без деталей
   exposure: 1.0,
   stoneScale: 3.2,          // фото камня = целый слэб 3.2 м по длинной стороне (850×500 ≈ 3200×1880)
   stoneGrade: 'saturate(0.8) contrast(0.8) brightness(0.98)', // камень читается, но не шумит

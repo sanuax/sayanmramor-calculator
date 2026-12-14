@@ -282,7 +282,7 @@
   // fetches the new one; tests/product-pictures.test.js fails while it is stale or a picture is missing.
   // A product without a picture keeps its drawn «Макет» (svg above).
   const PICTURES = {
-    version: 'edaf8127',
+    version: 'a07721c3',
     keys: ['lestnitsa', 'panno', 'podokonnik', 'pol', 'stena', 'fasad', 'stoleshnitsa_vannaya', 'stoleshnitsa_kuhnya', 'stupeni', 'kaminy'],
   };
   // The card's picture: the rendered one where there is one, else the drawn one.
