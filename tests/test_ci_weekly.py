@@ -126,5 +126,31 @@ class CompareTestsTests(unittest.TestCase):
         self.assertFalse(any('test_code' in line for line in errors), errors)
 
 
+class WorkflowOrderTests(unittest.TestCase):
+    """2026-12-14: a run that lasted hours put back the site as it was when the run started. The code of
+    the site and of the configurator is taken just before the build, never at the start of the job."""
+
+    def setUp(self):
+        self.yml = (SCRIPT.parent.parent / '.github' / 'workflows' / 'weekly-stones.yml').read_text(encoding='utf-8')
+
+    def at(self, text):
+        self.assertEqual(self.yml.count(text), 1, text)
+        return self.yml.index(text)
+
+    def test_the_site_is_taken_after_the_scrape_and_before_the_build(self):
+        site = self.at('repository: sanuax/sayanmramor-site')
+        self.assertGreater(site, self.at('- name: Scrape stones'))
+        self.assertGreater(site, self.at('- name: Commit the new data'))
+        self.assertLess(site, self.at('- name: Build the site for the domain'))
+
+    def test_the_configurator_is_brought_up_to_date_before_the_build(self):
+        commit = self.at('- name: Commit the new data')
+        build = self.at('- name: Build the site for the domain')
+        self.assertLess(commit, build)
+        step = self.yml[commit:build]
+        # the pull stands after the if/fi, so a week with no new data takes the newest code too
+        self.assertGreater(step.index('git pull --rebase'), step.index(chr(10) + '          fi' + chr(10)))
+
+
 if __name__ == '__main__':
     unittest.main()
