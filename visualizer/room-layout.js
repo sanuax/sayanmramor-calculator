@@ -35,18 +35,18 @@
 
   const ROOM_COLORS = { wall: '#9a9184', floor: '#6e5c4a' };
 
-  // The scene's lights per mode. «Студия» is the viewer's own studio light,
-  // exactly as before. «День»: bright, slightly cool, as from a window.
+  // The scene's lights per mode. «Студия»: a warm lamp high in front, a cool
+  // fill and a low light from behind along the edges (2026-12-22). «День»: bright, slightly cool, as from a window.
   // «Вечер»: warm and low, the room lit by its lamps; `bounce` is the warm
   // light the room throws back onto the furniture fronts.
   const LIGHTS = {
     studio: {
-      key: ['#ffefd9', 1.5], fill: ['#dde5ee', 0.45], rim: ['#ffe3c4', 1.3],
-      hemi: ['#fff2e0', '#2b231c', 0.3], exposure: 0.9, bounce: null, lamp: null,
+      key: ['#fff1de', 2.7], fill: ['#cfdcec', 0.5], rim: ['#ffe9d2', 0.7],
+      hemi: ['#f3f4f2', '#23282a', 0.38], exposure: 1.0, bounce: null, lamp: null,
     },
     day: {
-      key: ['#f7f5f0', 2.1], fill: ['#dbe6f5', 0.75], rim: ['#fff4e6', 0.7],
-      hemi: ['#eef3fa', '#3b342d', 0.6], exposure: 1.0, bounce: null, lamp: null,
+      key: ['#fff4e2', 2.8], fill: ['#d3e2f6', 0.6], rim: ['#fff4e6', 0.6],
+      hemi: ['#eaf1fb', '#3b342d', 0.55], exposure: 0.98, bounce: null, lamp: null,
     },
     evening: {
       key: ['#ffbe85', 0.55], fill: ['#7f8fb3', 0.22], rim: ['#ffb070', 0.35],
@@ -154,8 +154,8 @@
   }
 
   function backWallAndFloor(boxes, wallX, floorY, topY, b) {
-    boxes.push(box('floor', wallX - 0.12, b.max[0] + 3, floorY - 0.03, floorY, b.min[2] - 2, b.max[2] + 2));
-    boxes.push(box('wall', wallX - 0.12, wallX, floorY, topY, b.min[2] - 2, b.max[2] + 2));
+    boxes.push(box('floor', wallX - 0.12, b.max[0] + 6, floorY - 0.03, floorY, b.min[2] - 6, b.max[2] + 6));
+    boxes.push(box('wall', wallX - 0.12, wallX, floorY, topY, b.min[2] - 6, b.max[2] + 6));
   }
 
   // Kitchen: base cabinets on a plinth under the main run and under every
@@ -289,8 +289,8 @@
   // Stairs and steps: the floor and a wall along the flight's far side.
   function stairs(layout) {
     const b = layout.bounds, boxes = [];
-    boxes.push(box('floor', b.min[0] - 1.2, b.max[0] + 2.5, -0.03, 0, b.min[2] - 0.12, b.max[2] + 2.5));
-    boxes.push(box('wall', b.min[0] - 1.2, b.max[0] + 2.5, 0, b.max[1] + 1.4, b.min[2] - 0.12, b.min[2]));
+    boxes.push(box('floor', b.min[0] - 5, b.max[0] + 6, -0.03, 0, b.min[2] - 0.12, b.max[2] + 6));
+    boxes.push(box('wall', b.min[0] - 5, b.max[0] + 6, 0, b.max[1] + 1.4, b.min[2] - 0.12, b.min[2]));
     const lamps = [{ kind: 'sconce', position: [(b.min[0] + b.max[0]) / 2, b.max[1] * 0.5 + 1.0, b.min[2] + 0.15] }];
     return { boxes, lamps, hasFacades: false, floorY: 0 };
   }

@@ -978,6 +978,8 @@
           (level + k) * RISE, topY - T, { name: 'riser' }));
       }
       const bodyStart = a0 + (risers ? RISER_T : 0);
+      // The structure runs on under a riser's foot: no slit between two steps.
+      if (risers && !bulge && level + k > 0) parts.push(prism('body', stepFootprint(origin, dir, across, halfW, a0, a0 + RISER_T, 0), 0, (level + k) * RISE, { name: 'body' }));
       if (o.edge === 'stone-wrap' && !risers) {
         // «Подгиб камнем»: a stone strip under the tread's front edge; the body
         // steps back behind it (two pieces, so no two faces share a plane).

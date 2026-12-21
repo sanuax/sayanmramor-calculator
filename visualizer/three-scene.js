@@ -7,9 +7,13 @@
 // lighting, soft shadows, a display floor and the stone material.
 import * as THREE from '../vendor/three/three.module.js';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
+import { createFineRenderer, createSkyLight } from './fine-render.js';
 
 let renderer, scene, camera, controls, productGroup, currentCanvas, resizeObserver;
-let keyLight, fillLight, rimLight, hemiLight;
+let keyLight, fillLight, rimLight, hemiLight, skyLight;
+let fine = null;         // fine-render.js: the picture that settles once the view is still; null: drawn straight to the canvas
+let moved = true;        // something is different from the last frame drawn
+const touch = () => { moved = true; };
 let frameId = null;
 let renderLoop = null;   // animate(), kept so AR can pause and resume it
 let cameraPresetTracker = null;
@@ -24,8 +28,7 @@ let userAdjusted = false;
 // The client's «reduce motion» setting: views, sizes and stones change at once.
 const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 let cameraMove = null;   // a glide to a new view: { spring, goal }
-let morph = null;        // the model easing to a new size: { spring } over the shown bounds
-let rise = null;         // wall elements easing in / to a new size: { spring, items } (see startRise)
+let motion = null;       // the model on its way from one product to the next (see startMotion)
 let lastFrameTime = 0;
 // «Студия» / «День» / «Вечер» and the furniture fronts' colour (RoomLayout).
 let roomMode = 'studio';
@@ -35,11 +38,12 @@ let textures = null;
 
 const FOV_DEG = 32;
 let framePadding = 0.1;
-const BACKGROUND_TOP = '#2f3632';      // the site's green-graphite, lit from above (2026-10-10)
-const BACKGROUND_BOTTOM = '#161a18';
+const BACKGROUND_TOP = '#212725';      // the site's green-graphite, lit from above (2026-10-10)
+const BACKGROUND_BOTTOM = '#121514';
+const BACKGROUND_POOL = '#414a48';     // the light behind the product (fine-render.js)
 // Lighter than the studio behind it, so even a near-black stone has a
 // silhouette against the floor it stands on.
-const FLOOR_COLOR = '#3e4540';
+const FLOOR_COLOR = '#3f4749';
 
 // ---- procedural textures (no external assets) ----------------------------
 
@@ -106,7 +110,8 @@ function buildTextures() {
   const f = fade.getContext('2d');
   const radial = f.createRadialGradient(64, 64, 0, 64, 64, 64);
   radial.addColorStop(0, '#ffffff');
-  radial.addColorStop(0.55, '#b0b0b0');
+  radial.addColorStop(0.35, '#d0d0d0');
+  radial.addColorStop(0.7, '#4a4a4a');
   radial.addColorStop(1, '#000000');
   f.fillStyle = radial;
   f.fillRect(0, 0, 128, 128);
@@ -137,6 +142,11 @@ function buildEnvironment(target) {
   panel(8, 8, new THREE.Color(1.3, 1.22, 1.1), [0, 4.8, 0], [0, 0, 0]);
   panel(5, 3.5, new THREE.Color(1.1, 1.0, 0.86), [9.8, 2.5, 3], [0, 1, 0]);
   panel(4, 3, new THREE.Color(0.35, 0.38, 0.42), [-9.8, 2, -2], [0, 1, 0]);
+  // A long light high behind the product, brightest in its middle: what a polished top turned
+  // to the client shows as a sheen running along it.
+  [[1.7, 1.1], [1.0, 1.6], [0.4, 2.2]].forEach(([h, k], i) => {
+    panel(13 - 2 * i, h, new THREE.Color(k, k * 0.97, k * 0.92), [-8.6 + 0.05 * i, 4.4 - 0.03 * i, 0], [0, 0.5, 0]);
+  });
   // A window on the near left (2026-11-04, the audit's «отражения»): a bright field in a dark frame
   // with two mullions and a transom, so polished stone, steel and chrome reflect a shape, not a blur.
   {
@@ -320,7 +330,11 @@ function holdCurrentLook(materials) {
   u.stonePrevTileCell.value.copy(u.stoneTileCell.value);
   u.stonePrevTileRoom.value.copy(u.stoneTileRoom.value);
   u.stonePrevTileSplit.value.copy(u.stoneTileSplit.value);
-  productGroup.userData.stoneMeshes.forEach(({ mesh }) => mesh.geometry.setAttribute('stoneUvPrev', mesh.geometry.getAttribute('uv')));
+  productGroup.userData.stoneMeshes.forEach(({ mesh, geometry }) => {
+    const before = g => { const uv = g.getAttribute('uv'); g.setAttribute('stoneUvPrev', uv); };
+    before(geometry);
+    if (mesh.geometry !== geometry) before(mesh.geometry);
+  });
   materials.heldFinish = finishOf(stone);
 }
 
@@ -337,7 +351,10 @@ function showLook(materials, look, fade) {
     u.stoneTileSplit.value.set(...look.tiles.split);
   }
   stone.needsUpdate = true;
-  materials.seam.color.copy(look.seam);
+  touch();
+  // A joint is a shadow line: darker than the stone's own colour (which AR takes it from).
+  materials.seam.userData.stone = look.seam.clone();
+  materials.seam.color.copy(look.seam).multiplyScalar(0.42);
   materials.pending = null;
   if (fade && materials.heldFinish) {
     materials.fade = { start: null, from: materials.heldFinish, to: finishOf(stone) };
@@ -352,6 +369,7 @@ function showLook(materials, look, fade) {
 function finishFade(materials) {
   const stone = materials.stone, u = stone.userData.tileUniforms;
   if (materials.fade) Object.assign(stone, materials.fade.to);
+  touch();
   materials.fade = null;
   u.stoneMix.value = 1;
   u.stonePrevMap.value = stone.map;
@@ -363,6 +381,7 @@ function finishFade(materials) {
 function stepFade(materials) {
   const fade = materials.fade;
   if (!fade || materials.pending) return;
+  touch();
   // The fade runs from the first frame that draws it.
   if (fade.start === null) fade.start = performance.now();
   const t = window.Motion.fadeAt((performance.now() - fade.start) / 1000, STONE_FADE_S);
@@ -573,18 +592,31 @@ function glowTexture() {
   c.width = c.height = 128;
   const g = c.getContext('2d');
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,170,80,0.9)');
-  grad.addColorStop(1, 'rgba(255,90,20,0)');
+  // Falls off as light does; the view adds it up in linear light, where a straight ramp ends in a rim.
+  for (let i = 0; i <= 10; i++) {
+    const u = i / 10, a = 0.75 * Math.pow(1 - u, 2.6);
+    grad.addColorStop(u, `rgba(255,${Math.round(165 - 60 * u)},${Math.round(78 - 40 * u)},${a.toFixed(4)})`);
+  }
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   glowTex = new THREE.CanvasTexture(c);
   glowTex.colorSpace = THREE.SRGBColorSpace;
   return glowTex;
 }
+const SEAM_OPACITY = 0.7;
 const contactMaterial = () => new THREE.MeshBasicMaterial({
   color: '#000000', map: contactRampTexture(), transparent: true, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 });
+
+// One set for the page's life: a new size or a new part is new meshes, not new
+// materials (each would be compiled again, a stall in the middle of a movement).
+let kit = null;
+const LIGHT_COLOR = new THREE.Color('#ffd7a3').multiplyScalar(3.2);   // brighter than white: it glows (fine-render.js)
+function productMaterials(desc) {
+  if (!kit) kit = buildMaterials(desc);
+  return kit;
+}
 
 function buildMaterials(desc) {
   const stone = buildStoneMaterial(desc);
@@ -614,10 +646,11 @@ function buildMaterials(desc) {
     // than any stone so the product stays the brightest thing in view.
     context: new THREE.MeshStandardMaterial({ color: '#6f675d', roughness: 0.95, metalness: 0, envMapIntensity: 0.4 }),
     'context-glass': new THREE.MeshPhysicalMaterial({ color: '#5f676c', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.45, envMapIntensity: 1.3 }),
-    seam: new THREE.LineBasicMaterial({ color: desc.fallbackColor, transparent: true, opacity: 0.7 }),
+    seam: new THREE.LineBasicMaterial({ color: desc.fallbackColor, transparent: true, opacity: SEAM_OPACITY }),
+    seamComing: new THREE.LineBasicMaterial({ color: desc.fallbackColor, transparent: true, opacity: 0 }),
     burner: new THREE.MeshBasicMaterial({ color: '#4d4a47' }),
     // Backlight (a panel or wall «с подсветкой»): a warm LED glow, unlit.
-    light: new THREE.MeshBasicMaterial({ color: '#ffd7a3' }),
+    light: new THREE.MeshBasicMaterial({ color: LIGHT_COLOR }),
   };
 }
 
@@ -627,9 +660,24 @@ function buildMaterials(desc) {
 // script on window): the profile only along the edges open to the room, the
 // plan its exact size, smooth where the stone is curved.
 const toVec2 = pts => pts.map(p => new THREE.Vector2(p.x, p.y));
-function buildStoneSolid(part) {
+// `faces`: how the flat faces are cut into triangles, one list per face --
+// filled in when empty, followed when given, so that two sizes of one part are
+// the same triangles and can be moved one into the other (startMotion).
+function buildStoneSolid(part, faces) {
+  const follow = faces && faces.length ? faces : null;
+  let k = 0;
   const solid = window.EdgeProfile.buildSolid(part, {
-    triangulate: (contour, holes) => THREE.ShapeUtils.triangulateShape(toVec2(contour), holes.map(toVec2)),
+    triangulate: (contour, holes) => {
+      const count = contour.length + holes.reduce((n, h) => n + h.length, 0);
+      if (follow) {
+        const face = follow[k++];
+        if (!face || face.count !== count) throw new Error('another shape');
+        return face.triangles;
+      }
+      const triangles = THREE.ShapeUtils.triangulateShape(toVec2(contour), holes.map(toVec2));
+      if (faces) faces.push({ count, triangles });
+      return triangles;
+    },
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(solid.positions, 3));
@@ -638,7 +686,6 @@ function buildStoneSolid(part) {
 }
 
 function buildPrismGeometry(part) {
-  if (part.role === 'stone') return buildStoneSolid(part);
   // Shape lives in (x, -z); rotating -90deg about X maps shape-y to world -Z
   // and the extrusion to world +Y.
   const shape = new THREE.Shape();
@@ -1014,11 +1061,13 @@ function buildCooktop(group, part, materials) {
   plate.rotateY(turnY);
   addMesh(group, plate, materials.glass, [cx, top, cz]);
   // The print on its top, just over the glass, its own glossy black.
+  const printed = cooktopPrint(sx, sz, part.zones || 4);
   if (!materials.cooktop) {
     materials.cooktop = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff', map: cooktopPrint(sx, sz, part.zones || 4), roughness: 0.06, metalness: 0, envMapIntensity: 1.1,
+      color: '#ffffff', map: printed, roughness: 0.06, metalness: 0, envMapIntensity: 1.1,
     });
   }
+  materials.cooktop.map = printed;
   const print = new THREE.ShapeGeometry(flat, 6);
   print.rotateX(-Math.PI / 2);
   // Seen from the front (+X): the canvas's left is +Z, its top the wall side (-X).
@@ -1031,16 +1080,21 @@ function buildCooktop(group, part, materials) {
 
 function buildFloor(group, layout, materials) {
   const { min, max } = layout.bounds;
-  const radius = Math.max(max[0] - min[0], max[2] - min[2]) * 0.9 + 1.2;
-  const floorMaterial = new THREE.MeshStandardMaterial({
-    color: FLOOR_COLOR, roughness: 0.92, metalness: 0, alphaMap: textures.floorFade, transparent: true, envMapIntensity: 0.3,
-  });
-  materials.floor = floorMaterial;
+  const radius = Math.max(max[0] - min[0], max[2] - min[2]) * 1.0 + 1.6;
+  if (!materials.floor) {
+    materials.floor = new THREE.MeshStandardMaterial({
+      color: FLOOR_COLOR, roughness: 0.86, metalness: 0, alphaMap: textures.floorFade, transparent: true, envMapIntensity: 0.55,
+    });
+  }
+  const floorMaterial = materials.floor;
+  floorMaterial.opacity = 1;
+  floorMaterial.depthWrite = true;
   const disc = new THREE.CircleGeometry(radius, 72);
   disc.rotateX(-Math.PI / 2);
   const mesh = addMesh(group, disc, floorMaterial, [(min[0] + max[0]) / 2, layout.floorY - 0.0005, (min[2] + max[2]) / 2], false);
   mesh.receiveShadow = true;
   group.userData.floorDisc = mesh;
+  group.userData.floorRadius = radius;
 }
 
 // Layout-space vertex positions/normals of a stone mesh, kept so its UVs
@@ -1061,46 +1115,61 @@ function captureStoneMesh(mesh, part, index) {
   const projection = window.MaterialAdapter.partProjection(part, index);
   const tiles = window.MaterialAdapter.tileCoords(positions, normals, part.tiling, projection);
   mesh.geometry.setAttribute('stoneTile', new THREE.BufferAttribute(tiles, 2));
-  return { mesh, positions, normals, projection, tiling: part.tiling || null };
+  // `geometry`: the part's own; while it is on its way the mesh shows another (startMotion).
+  return { mesh, geometry: mesh.geometry, positions, normals, projection, tiling: part.tiling || null };
+}
+
+// Which piece of the photo a stone part is cut from. By what the part is, not
+// by its place in the list, so that adding a wing or a sink never changes the
+// stone of the parts already there.
+const PIECES = { main: 0, wing: 1, backsplash: 3, 'wall-panel': 4, island: 5, bar: 6, 'bar-leg': 7, curb: 9 };
+function pieceOf(part, order, index) {
+  if (part.name === 'tread' || part.name === 'landing') return order * 2;
+  if (part.name === 'riser') return order * 2 + 1;
+  return part.name in PIECES ? PIECES[part.name] + order : index;
 }
 
 // Every stone part is its own piece of stone at the stone's physical
 // pattern size (see MaterialAdapter.partProjection).
 function projectStoneUVs(group, desc) {
-  group.userData.stoneMeshes.forEach(({ mesh, positions, normals, projection }) => {
+  group.userData.stoneMeshes.forEach(({ geometry, positions, normals, projection }) => {
     const uv = new THREE.BufferAttribute(window.MaterialAdapter.stoneUVs(positions, normals, { projection, patternSizeM: desc.patternSizeM }), 2);
-    mesh.geometry.setAttribute('uv', uv);
+    geometry.setAttribute('uv', uv);
     // The UVs a fade samples the stone shown before with (holdCurrentLook).
-    if (!mesh.geometry.getAttribute('stoneUvPrev')) mesh.geometry.setAttribute('stoneUvPrev', uv);
+    if (!geometry.getAttribute('stoneUvPrev')) geometry.setAttribute('stoneUvPrev', uv);
   });
   group.userData.patternSizeM = desc.patternSizeM.join('x');
+  if (motion) projectMotion(desc);
 }
 
 const APRON_NAMES = ['wrap', 'wing-wrap'];
 function buildProductGroup(layout, materialDescriptor) {
   const group = new THREE.Group();
-  const materials = buildMaterials(materialDescriptor);
+  const materials = productMaterials(materialDescriptor);
   group.userData.materials = materials;
   group.userData.stoneMeshes = [];
   let stoneIndex = 0;
   let mainStone = null;   // the countertop's own slab: { part, index }
   let lastSlab = null;    // the stone part drawn last, apart from aprons
-  group.userData.wall = {};
-  layout.parts.forEach(part => {
+  group.userData.partMeshes = [];   // per part of the layout: what it is drawn with
+  group.userData.partFaces = [];
+  const orders = {};
+  layout.parts.forEach((part, partIndex) => {
     const before = group.children.length;
-    buildPart(group, part, materials);
-    if (part.kind === 'box' && WALL_ELEMENT.test(part.name || '') && group.children[before] && group.children[before].isMesh) {
-      group.userData.wall[part.name] = { mesh: group.children[before], center: part.center.slice(), size: part.size.slice() };
-    }
+    const faces = [];
+    buildPart(group, part, materials, faces);
+    group.userData.partMeshes[partIndex] = group.children.slice(before);
+    group.userData.partFaces[partIndex] = faces;
     if (part.role === 'stone') {
-      const index = stoneIndex++;
-      if (part.name === 'main' && !mainStone) mainStone = { part, index };
+      const order = orders[part.name] = (part.name in orders ? orders[part.name] + 1 : 0);
+      const index = pieceOf(part, order, stoneIndex++);
+      if (part.name === 'main' && !mainStone) mainStone = { part, index, partIndex };
       // An integrated sink is the countertop's own stone, not a piece of its own:
       // the bowl takes the slab's projection, so the veins run on into it unbroken.
       // So does a «подгиб камнем» apron (laid out right after its slab): the
       // stone folds over the edge, the veins run down the edge and the apron.
       const apron = APRON_NAMES.includes(part.name) && lastSlab;
-      const own = part.kind === 'basin' && mainStone ? mainStone : (apron ? lastSlab : { part, index });
+      const own = part.kind === 'basin' && mainStone ? mainStone : (apron ? lastSlab : { part, index, partIndex });
       if (!apron) lastSlab = own;
       group.children.slice(before).forEach(mesh => {
         if (!mesh.isMesh) return;
@@ -1116,7 +1185,7 @@ function buildProductGroup(layout, materialDescriptor) {
     const [cx, cy, cz] = part.center, [sx, sy, sz] = part.size;
     const g = new THREE.PlaneGeometry(0.07, sz);
     g.rotateX(-Math.PI / 2);
-    addMesh(group, g, materials.contact, [cx + sx / 2 + 0.035, cy - sy / 2 + 0.0008, cz], false);
+    group.userData.contact = addMesh(group, g, materials.contact, [cx + sx / 2 + 0.035, cy - sy / 2 + 0.0008, cz], false);
   });
   if (layout.bounds) buildFloor(group, layout, materials);
   const tiled = group.userData.stoneMeshes.find(m => m.tiling);
@@ -1126,11 +1195,11 @@ function buildProductGroup(layout, materialDescriptor) {
   return group;
 }
 
-function buildPart(group, part, materials) {
+function buildPart(group, part, materials, faces) {
   {
-    const cast = part.role !== 'context' && part.role !== 'context-glass' && part.role !== 'light';
+    const cast = part.role !== 'context-glass' && part.role !== 'light';
     if (part.kind === 'prism') {
-      addMesh(group, buildPrismGeometry(part), materials[part.role], null, cast);
+      addMesh(group, part.role === 'stone' ? buildStoneSolid(part, faces) : buildPrismGeometry(part), materials[part.role], null, cast);
     } else if (part.kind === 'box' && part.name === 'firebox') {
       buildFirebox(group, part, materials);
     } else if (part.kind === 'box') {
@@ -1158,11 +1227,30 @@ function buildPart(group, part, materials) {
   }
 }
 
+// Every material of the product is made ready for the graphics card soon after
+// the first model is up, off the main thread where the browser can: the first
+// sink or hob a client adds then comes in without a stall.
+function warmUp() {
+  if (!renderer || !kit) return;
+  if (!kit.cooktop) buildCooktop(new THREE.Group(), { center: [0, 0, 0], size: [0.51, 0.006, 0.58] }, kit);
+  const all = new THREE.Scene(), grain = new THREE.PlaneGeometry(0.01, 0.01);
+  Object.values(kit).forEach(m => {
+    if (m && m.isMaterial) all.add(m.isLineBasicMaterial ? new THREE.LineSegments(grain, m) : new THREE.Mesh(grain, m));
+  });
+  if (fine) renderer.setRenderTarget(fine.live);
+  const ready = renderer.compileAsync ? renderer.compileAsync(all, camera, scene) : (renderer.compile(all, camera, scene), Promise.resolve());
+  renderer.setRenderTarget(null);
+  const done = () => grain.dispose();
+  ready.then(done, done);
+}
+
 function disposeGroup(group) {
   group.traverse(obj => { if (obj.geometry) obj.geometry.dispose(); });
-  const materials = group.userData.materials || {};
-  // Photo textures belong to the cache, not to a material; only this
-  // group's own scaled copies are released here.
+}
+
+// Photo textures belong to the cache, not to a material; only the material's own scaled copies go here.
+function disposeMaterials(materials) {
+  if (!materials) return;
   (materials.owned || []).concat(materials.retired || []).forEach(t => t.dispose());
   Object.values(materials).forEach(m => { if (m && m.isMaterial) m.dispose(); });
 }
@@ -1179,14 +1267,18 @@ function placeLights(bounds) {
     light.target.position.set(c[0], c[1], c[2]);
     light.target.updateMatrixWorld();
   };
-  at(keyLight, [0.8, 1.2, 0.55], size * 2.5);
-  at(fillLight, [1, 0.3, -0.7], size * 2.5);
-  at(rimLight, [-1, 0.8, -0.25], size * 2.5);
+  // A standing face (a panel, a wall, a fireplace) is lit across from the side, a top from high in front.
+  const standing = bounds.max[1] - bounds.min[1] > 1.2 * (bounds.max[0] - bounds.min[0]);
+  at(keyLight, standing ? [1.15, 0.95, 0.85] : [0.62, 1.25, 0.8], size * 2.5);
+  at(fillLight, [1, 0.35, -0.8], size * 2.5);
+  at(rimLight, [-1, 0.55, 0.35], size * 2.5);
   const cam = keyLight.shadow.camera;
   const half = size * 1.1 + 0.6;
   cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half;
   cam.near = 0.1; cam.far = size * 6 + 2;
   cam.updateProjectionMatrix();
+  if (fine) { fine.placeSky(bounds); fine.shadowsChanged(); }
+  touch();
 }
 
 // ---- the room: «Студия», «День», «Вечер» -----------------------------------
@@ -1204,7 +1296,12 @@ function facadeColor() {
 
 // The room fades in and out, so its materials are see-through from the start
 // (at full opacity they draw as solid ones).
+let roomKit = null;   // one set for the page's life, as the product's (productMaterials)
 function roomMaterials() {
+  if (!roomKit) roomKit = buildRoomMaterials();
+  return roomKit;
+}
+function buildRoomMaterials() {
   const flat = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, envMapIntensity: 0.3, transparent: true, opacity: 0 });
   const { wall, floor } = window.RoomLayout.ROOM_COLORS;
   return {
@@ -1276,7 +1373,7 @@ function buildRoom(group) {
     const size = [0, 1, 2].map(i => b.max[i] - b.min[i]);
     const center = [0, 1, 2].map(i => (b.min[i] + b.max[i]) / 2);
     if (b.role === 'stone') { roomStone(group, room, b, size, center); return; }
-    const flat = b.role === 'wall' || b.role === 'floor' || b.role === 'glow' || b.role === 'mirror';
+    const flat = b.role === 'floor' || b.role === 'glow' || b.role === 'mirror';
     const mesh = addMesh(room.group, new THREE.BoxGeometry(...size), room.materials[b.role], center, !flat);
     mesh.userData.role = b.role;
   });
@@ -1288,6 +1385,8 @@ function buildRoom(group) {
   });
   group.add(room.group);
   group.userData.room = room;
+  if (motion) applyMotion(motion.seconds);
+  if (fine) fine.shadowsChanged();
   return room;
 }
 
@@ -1311,12 +1410,6 @@ function roomStone(group, room, b, size, center) {
   mesh.geometry.setAttribute('stoneUvPrev', uv);
   room.stone.push(mesh);
   room.replaced.push(...replaced);
-}
-
-function disposeRoom(group) {
-  const room = group.userData.room;
-  if (!room) return;
-  Object.values(room.materials).forEach(m => m.dispose());
 }
 
 // A switch of mode or front colour fades (ROOM_FADE_S, the colour faster):
@@ -1395,6 +1488,7 @@ function setLamps(weight) {
 }
 
 function applyRoomState(S) {
+  touch();
   keyLight.color.copy(S.key[0]); keyLight.intensity = S.key[1];
   fillLight.color.copy(S.fill[0]); fillLight.intensity = S.fill[1];
   rimLight.color.copy(S.rim[0]); rimLight.intensity = S.rim[1];
@@ -1406,6 +1500,7 @@ function applyRoomState(S) {
   let room = productGroup.userData.room;
   if (S.room > 0 && !room) room = buildRoom(productGroup);
   if (room) {
+    if (room.group.visible !== S.room > 0 && fine) fine.shadowsChanged();
     room.group.visible = S.room > 0;
     const stoneInRoom = S.room >= 0.5;
     room.stone.forEach(m => { m.visible = stoneInRoom; });
@@ -1440,7 +1535,11 @@ function fadeRoomTo(to, duration) {
   const target = new THREE.Scene();
   target.environment = scene.environment;
   if (to.lamps > 0 && !roomLights.length && lastLayout) makeLampLights().forEach(l => target.add(l));
-  renderer.compileAsync(scene, camera, target).then(go, go);
+  // (as they are drawn: into the fine picture's texture, or onto the canvas)
+  if (fine) renderer.setRenderTarget(fine.live);
+  const compiled = renderer.compileAsync(scene, camera, target);
+  renderer.setRenderTarget(null);
+  compiled.then(go, go);
 }
 
 function stepRoomFade() {
@@ -1497,8 +1596,13 @@ let dimsFade = null;        // { from, to, start }
 let dimsLabels = null;      // the overlay element over the canvas
 const dimsWorld = new THREE.Vector3();
 
+// A size just changed is shown for a moment on its own, even with «Размеры»
+// off: its line grows with the stone and its number counts up to the new one.
+const PEEK_S = 1.7;
+let peek = null;            // { fields: Set, left: seconds once the model is still }
+
 function buildDims(group) {
-  const dims = window.Dimensions3d.build(lastModel, lastLayout);
+  const dims = window.Dimensions3d.build(lastModel, lastLayout).filter(d => dimsOn || !peek || peek.fields.has(d.field));
   const points = [];
   const seg = (a, b) => points.push(...a, ...b);
   const norm = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l); };
@@ -1539,9 +1643,13 @@ function disposeDims(group) {
 
 function applyDims(shownNow) {
   dimsShown = shownNow;
+  touch();
   if (!productGroup) return;
   let d = productGroup.userData.dims;
-  if (shownNow > 0 && !d && lastModel) d = buildDims(productGroup);
+  if (shownNow > 0 && !d && lastModel) {
+    d = buildDims(productGroup);
+    if (motion) applyMotion(motion.seconds);
+  }
   if (d) {
     d.lines.visible = shownNow > 0;
     d.lines.material.opacity = 0.9 * shownNow;
@@ -1556,9 +1664,10 @@ function placeDimLabels() {
   const d = productGroup && productGroup.userData.dims;
   if (!d || dimsShown <= 0) return;
   const w = currentCanvas.clientWidth, h = currentCanvas.clientHeight;
-  productGroup.updateMatrixWorld();
+  d.lines.updateMatrixWorld();
+  camera.updateMatrixWorld();
   [...dimsLabels.children].forEach((el, i) => {
-    dimsWorld.set(...d.dims[i].labelAt).applyMatrix4(productGroup.matrixWorld).project(camera);
+    dimsWorld.set(...d.dims[i].labelAt).applyMatrix4(d.lines.matrixWorld).project(camera);
     const visible = dimsWorld.z < 1;
     el.style.visibility = visible ? 'visible' : 'hidden';
     if (!visible) return;
@@ -1579,11 +1688,45 @@ function stepDims() {
   placeDimLabels();
 }
 
-function setDimensions(on) {
-  dimsOn = !!on && canShowDimensions();
-  const to = dimsOn ? 1 : 0;
+function fadeDimsTo(to) {
   if (reducedMotion.matches) { dimsFade = null; applyDims(to); placeDimLabels(); return; }
   dimsFade = { from: dimsShown, to, start: null };
+}
+
+// The dimensions are drawn anew: all of them, or only the size just changed.
+function redrawDims() {
+  if (!productGroup || !productGroup.userData.dims) return;
+  productGroup.remove(productGroup.userData.dims.lines);
+  disposeDims(productGroup);
+  productGroup.userData.dims = null;
+}
+
+function setDimensions(on) {
+  const next = !!on && canShowDimensions();
+  if (next === dimsOn) return;
+  dimsOn = next;
+  if (dimsOn && peek) { peek = null; redrawDims(); }
+  fadeDimsTo(dimsOn ? 1 : 0);
+}
+
+const dimValues = (model, layout) => Object.fromEntries(window.Dimensions3d.build(model, layout).map(d => [d.field, d.valueMm]));
+
+// After a change of the same product: the sizes that are different now.
+function startPeek(before) {
+  if (dimsOn) return;
+  const now = dimValues(lastModel, lastLayout);
+  const fields = new Set(Object.keys(now).filter(f => before[f] && before[f] !== now[f]));
+  if (!fields.size || fields.size > 3) { if (peek) { peek = null; dimsFade = null; applyDims(0); } return; }
+  peek = { fields, left: PEEK_S };
+  fadeDimsTo(1);
+}
+
+function stepPeek(dt) {
+  if (motion) return;
+  peek.left -= dt;
+  if (peek.left > 0 || (dimsFade && dimsFade.to === 1)) return;
+  if (!dimsFade) fadeDimsTo(0);
+  if (dimsShown <= 0) { peek = null; dimsFade = null; redrawDims(); }
 }
 
 function canShowDimensions() {
@@ -1700,111 +1843,270 @@ function viewDirection() {
   return [g.position[0] - g.target[0], g.position[1] - g.target[1], g.position[2] - g.target[2]];
 }
 
-// ---- the model easing to a new size ----------------------------------------
+// ---- from one product to the next -------------------------------------------
 
-// The backsplash, the wall panel and the curb -- the main run's and each wing's -- are not part of the
-// countertop's bounds, so the bounds' easing does not move them. They ease on their own (the owner,
-// 2026-11-17): a new one rises from the top it stands on, one that changes its size grows or shrinks
-// to the new one, together, in the same spring as the rest of the 3D. Removed ones go at once.
-const WALL_ELEMENT = /^(backsplash|wall-panel|curb)(-wing-(left|right))?$/;
+// What moves, from where and when is LayoutMotion's plan (pure, unit-tested);
+// here its parts are the meshes. A stone part that changes its shape is built
+// twice, as it was and as it will be, in the same triangles, and every vertex
+// goes from the one to the other -- the slab really gets longer, its pattern
+// stays at its scale, a sink's opening travels along it. Other parts are
+// carried: moved, scaled, set down. At the end every mesh is exactly the one
+// built for the new product.
+//
+//   motion = { plan, seconds, actors, leaving (the parts that go), bounds,
+//              floor, counts (the dimensions' numbers before) }
+const layoutStates = () => window.LayoutMotion.statesAt(lastLayout.parts, motion && motion.plan, motion ? motion.seconds : 0);
 
-function applyRise() {
-  const t = rise.spring.x[0];
-  rise.items.forEach(({ entry, from, to }) => {
-    const c = [0, 1, 2].map(i => from.c[i] + (to.c[i] - from.c[i]) * t);
-    const s = [0, 1, 2].map(i => from.s[i] + (to.s[i] - from.s[i]) * t);
-    entry.mesh.position.set(c[0], c[1], c[2]);
-    entry.mesh.scale.set(s[0] / to.s[0], s[1] / to.s[1], s[2] / to.s[2]);
-    entry.shown = { c, s };
-  });
-}
-
-function finishRise() {
-  rise.items.forEach(({ entry, to }) => {
-    entry.mesh.position.set(to.c[0], to.c[1], to.c[2]);
-    entry.mesh.scale.set(1, 1, 1);
-    entry.shown = null;
-  });
-  rise = null;
-}
-
-// `previous` is the earlier group's wall elements (name -> { center, size, shown }): what each was, or
-// -- while it was still easing -- what it showed.
-function startRise(group, previous) {
-  const items = [];
-  Object.keys(group.userData.wall).forEach(name => {
-    const entry = group.userData.wall[name];
-    const to = { c: entry.center, s: entry.size };
-    const old = previous[name];
-    let from;
-    if (old) {
-      from = old.shown || { c: old.center, s: old.size };
-      const same = [0, 1, 2].every(i => Math.abs(from.c[i] - to.c[i]) < 1e-6 && Math.abs(from.s[i] - to.s[i]) < 1e-6);
-      if (same) return;
-    } else {
-      // From a sliver on the top it stands on (its bottom edge stays put as it rises).
-      const sliver = Math.max(to.s[1] * 0.001, 1e-5), base = to.c[1] - to.s[1] / 2;
-      from = { c: [to.c[0], base + sliver / 2, to.c[2]], s: [to.s[0], sliver, to.s[2]] };
-    }
-    items.push({ entry, from, to });
-  });
-  if (!items.length) return;
-  rise = { spring: window.Motion.createSpring([0]), items };
-  window.Motion.retarget(rise.spring, [1]);
-  applyRise();
-}
-
-function stepRise(dt) {
-  if (window.Motion.step(rise.spring, dt, 1e-3)) { finishRise(); return; }
-  applyRise();
-}
-
-// A new size of the same product (the same parts, only longer, wider, ...):
-// the model eases from the size on screen to the new one instead of jumping
-// -- the new model is drawn stretched to the old one's bounds and relaxes to
-// its own (Motion; the bounds on screen spring toward the new bounds, so a
-// size typed digit by digit is followed without jumps). Lights and shadows
-// follow the bounds on screen. A product that gains or loses parts (a wing,
-// a sink, another step count) changes at once.
-function structureOf(layout) {
-  return layout.parts.map(p => [p.kind, p.role, p.name || '', p.outline ? p.outline.length : 0, (p.holes || []).length].join(':')).join('|');
-}
-
-const boundsValues = b => b.min.concat(b.max);
-
+// The bounds on screen now, between two sizes.
 function shownBounds() {
-  if (!morph) return lastBounds;
-  const x = morph.spring.x;
-  return { min: x.slice(0, 3), max: x.slice(3, 6) };
+  if (!motion || !motion.bounds) return lastBounds;
+  return window.LayoutMotion.boundsAt(motion.bounds.from, motion.bounds.to, motion.seconds);
 }
 
-function startMorph(from, to) {
-  if (!morph) morph = { spring: window.Motion.createSpring(boundsValues(from)) };
-  window.Motion.retarget(morph.spring, boundsValues(to));
-  applyMorph();
+const vertices = ({ attributes: { position, normal } }) => ({ position: position.array, normal: normal ? normal.array : null });
+
+// The geometry of a part in layout space, for a part that changes its shape.
+function partGeometry(part, faces) {
+  if (part.kind === 'seams') return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(part.segments.flat()), 3));
+  if (part.kind === 'box') return new THREE.BoxGeometry(...part.size).translate(...part.center);
+  return part.role === 'stone' ? buildStoneSolid(part, faces) : buildPrismGeometry(part);
 }
 
-// Maps the product's own bounds onto the bounds on screen.
-function applyMorph() {
-  const shown = shownBounds(), own = lastBounds;
-  for (let i = 0; i < 3; i++) {
-    const size = own.max[i] - own.min[i];
-    const s = size > 1e-6 ? (shown.max[i] - shown.min[i]) / size : 1;
-    productGroup.scale.setComponent(i, s);
-    productGroup.position.setComponent(i, shown.min[i] - s * own.min[i]);
+const sameGrain = (a, b) => a.grain[0] === b.grain[0] && a.grain[1] === b.grain[1] && a.upright === b.upright && a.fold === b.fold;
+
+// A part on its way. `ownFrom`, `ownTo`: the parts whose stone it is cut from, before and after.
+function makeActor(item, meshes, own, ownFrom, ownTo, faces) {
+  const actor = { item, meshes, homes: meshes.map(m => m.position.clone()), last: null };
+  if (!item.reshape || !meshes.length) return actor;
+  const mesh = meshes[0];
+  // Built again in every frame: a slab whose openings travel, open and close (its flat
+  // faces are cut into other triangles), a stone too thin at first for its whole profile.
+  const everyFrame = () => {
+    const M = window.MaterialAdapter, index = own ? own.index : 0, to = M.partProjection(ownTo, index);
+    let from = item.enters ? to : M.partProjection(ownFrom, index);
+    if (!sameGrain(from, to)) from = to;
+    actor.stone = { from, to };
+    actor.anew = true;
+    actor.final = mesh.geometry;
+    mesh.position.set(0, 0, 0);
+    return actor;
+  };
+  if ((item.from.part.holes || []).length || (item.to.part.holes || []).length) return everyFrame();
+  const finalFaces = item.to.part === item.part ? faces : [];
+  let a = null, b = null;
+  try {
+    b = partGeometry(item.to.part, finalFaces);
+    a = partGeometry(item.from.part, finalFaces);
+  } catch (e) { a = null; }
+  if (!a || a.attributes.position.count !== b.attributes.position.count) {
+    [a, b].forEach(g => { if (g) g.dispose(); });
+    if (item.part.role === 'stone' && item.part.kind === 'prism') return everyFrame();
+    // Another shape altogether: at once.
+    actor.still = true;
+    return actor;
   }
-  placeLights(shown);
+  const A = vertices(a), B = vertices(b);
+  const shown = new THREE.BufferGeometry();
+  const put = (name, array, n) => shown.setAttribute(name, new THREE.BufferAttribute(array, n).setUsage(THREE.DynamicDrawUsage));
+  if (b.index) shown.setIndex(b.index);
+  put('position', new Float32Array(A.position), 3);
+  actor.pairs = [['position', A.position, B.position]];
+  if (B.normal) { put('normal', new Float32Array(A.normal), 3); actor.pairs.push(['normal', A.normal, B.normal]); }
+  if (item.part.role === 'stone') {
+    const M = window.MaterialAdapter, index = own ? own.index : 0;
+    const to = M.partProjection(ownTo, index);
+    let from = item.enters ? to : M.partProjection(ownFrom, index);
+    if (!sameGrain(from, to)) from = to;
+    const tiles = [M.tileCoords(A.position, A.normal, item.from.part.tiling, from), M.tileCoords(B.position, B.normal, item.to.part.tiling, to)];
+    put('stoneTile', new Float32Array(tiles[0]), 2);
+    actor.pairs.push(['stoneTile', tiles[0], tiles[1]]);
+    actor.stone = { from, to };
+    put('uv', new Float32Array(A.position.length / 3 * 2), 2);
+    shown.setAttribute('stoneUvPrev', shown.getAttribute('uv'));
+  }
+  actor.geometry = shown;
+  actor.final = mesh.geometry;
+  mesh.geometry = shown;
+  mesh.position.set(0, 0, 0);
+  return actor;
 }
 
-function stepMorph(dt) {
-  if (window.Motion.step(morph.spring, dt, 1e-4)) {
-    morph = null;
-    productGroup.scale.set(1, 1, 1);
-    productGroup.position.set(0, 0, 0);
-    placeLights(lastBounds);
+// The stone's pattern on the parts on their way.
+function projectActor(actor, desc) {
+  if (!actor.stone) return;
+  if (actor.anew) { actor.last = null; return; }
+  const uv = (k, projection) => window.MaterialAdapter.stoneUVs(actor.pairs[0][k], actor.pairs[1][k], { projection, patternSizeM: desc.patternSizeM });
+  actor.pairs = actor.pairs.filter(p => p[0] !== 'uv').concat([['uv', uv(1, actor.stone.from), uv(2, actor.stone.to)]]);
+  actor.last = null;
+}
+function projectMotion(desc) {
+  motion.actors.concat(motion.goers).forEach(a => projectActor(a, desc));
+  applyMotion(motion.seconds);
+}
+
+// A slab with openings at progress t, as a mesh's geometry of its own.
+function slabAt(actor, t) {
+  const M = window.MaterialAdapter, part = window.LayoutMotion.stateAt(actor.item, Math.min(t, 0.99999)).part;
+  const g = buildStoneSolid(part), p = g.attributes.position.array, n = g.attributes.normal.array;
+  const patternSizeM = kit.descriptor.patternSizeM;
+  const uv = M.stoneUVs(p, n, { projection: actor.stone.from, patternSizeM });
+  if (actor.stone.to !== actor.stone.from) {
+    const end = M.stoneUVs(p, n, { projection: actor.stone.to, patternSizeM });
+    for (let i = 0; i < uv.length; i++) uv[i] += (end[i] - uv[i]) * t;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('stoneUvPrev', g.getAttribute('uv'));
+  g.setAttribute('stoneTile', new THREE.BufferAttribute(M.tileCoords(p, n, part.tiling, actor.stone.to), 2));
+  return g;
+}
+
+const placeAt = new THREE.Vector3();
+function applyActor(actor, seconds) {
+  const L = window.LayoutMotion, { item } = actor;
+  const t = L.progress(item, seconds);
+  if (t === actor.last) return;
+  actor.last = t;
+  if (item.fade) {
+    actor.meshes.forEach(m => { m.material.opacity = SEAM_OPACITY * t; m.visible = t > 0; });
     return;
   }
-  applyMorph();
+  if (item.part.role === 'light') kit.light.color.copy(LIGHT_COLOR).multiplyScalar(item.from.glow + (item.to.glow - item.from.glow) * t);
+  if (actor.still) return;
+  if (actor.anew) {
+    if (actor.geometry) actor.geometry.dispose();
+    actor.geometry = actor.meshes[0].geometry = slabAt(actor, t);
+    return;
+  }
+  if (actor.geometry) {
+    actor.pairs.forEach(([name, a, b]) => {
+      const attribute = actor.geometry.getAttribute(name), out = attribute.array;
+      for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * t;
+      attribute.needsUpdate = true;
+    });
+    return;
+  }
+  if (item.reshape) return;
+  const { shift, grow } = L.carryAt(item, t), foot = L.footOf(item.to.part);
+  actor.meshes.forEach((m, k) => {
+    const home = actor.homes[k];
+    placeAt.set(...[home.x, home.y, home.z].map((v, i) => foot[i] + (v - foot[i]) * grow[i] + shift[i]));
+    m.position.copy(placeAt);
+    m.scale.set(...grow);
+  });
+}
+
+function applyMotion(seconds) {
+  motion.seconds = seconds;
+  motion.actors.forEach(a => applyActor(a, seconds));
+  motion.goers.forEach(a => applyActor(a, seconds));
+  if (motion.bounds) {
+    const shown = shownBounds(), own = lastBounds;
+    const fit = [0, 1, 2].map(i => {
+      const size = own.max[i] - own.min[i], k = size > 1e-6 ? (shown.max[i] - shown.min[i]) / size : 1;
+      return [k, shown.min[i] - k * own.min[i]];
+    });
+    // The room keeps its heights and goes along in plan; the dimension lines go along whole.
+    const room = productGroup.userData.room, dims = productGroup.userData.dims;
+    if (room) { room.group.scale.set(fit[0][0], 1, fit[2][0]); room.group.position.set(fit[0][1], 0, fit[2][1]); }
+    if (dims) {
+      dims.lines.scale.set(...fit.map(f => f[0]));
+      dims.lines.position.set(...fit.map(f => f[1]));
+      const t = window.LayoutMotion.glide(seconds / window.LayoutMotion.RESIZE_S);
+      dims.dims.forEach((d, i) => {
+        const was = motion.counts && motion.counts[d.field];
+        if (!was || was === d.valueMm) return;
+        const text = d.label.replace(String(d.valueMm), String(Math.round(was + (d.valueMm - was) * t)));
+        if (dimsLabels.children[i] && dimsLabels.children[i].textContent !== text) dimsLabels.children[i].textContent = text;
+      });
+    }
+    placeLights(shown);
+  }
+  if (motion.floor) {
+    const disc = productGroup.userData.floorDisc, t = window.LayoutMotion.glide(seconds / window.LayoutMotion.RESIZE_S);
+    if (disc) {
+      disc.position.y = motion.floor.y + (motion.floor.toY - motion.floor.y) * t;
+      const k = motion.floor.k + (1 - motion.floor.k) * t;
+      disc.scale.set(k, 1, k);
+    }
+  }
+  if (fine) fine.shadowsChanged();
+  touch();
+}
+
+// `before`: what was on screen -- { states, group, bounds, floorY, floorRadius,
+// counts } of the same product, or null: the product comes in whole.
+function startMotion(before) {
+  const plan = window.LayoutMotion.plan(before ? before.states : null, lastLayout.parts);
+  if (!plan.duration) return;
+  const data = productGroup.userData;
+  const fromPart = {};
+  plan.items.forEach(it => { fromPart[it.index] = it.from.part; });
+  const ownOf = mesh => (mesh && mesh.userData.stoneOwn) || null;
+
+  motion = { plan, seconds: 0, start: null, actors: [], goers: [], leaving: new THREE.Group(), bounds: null, floor: null, counts: before && before.counts };
+  if (before && before.bounds && lastBounds) {
+    motion.bounds = { from: before.bounds, to: lastBounds };
+    motion.floor = { y: before.floorY - 0.0005, toY: lastLayout.floorY - 0.0005, k: before.floorRadius / data.floorRadius };
+  }
+  motion.actors = plan.items.map(it => {
+    const meshes = data.partMeshes[it.index], own = ownOf(meshes[0]);
+    if (it.fade) {
+      kit.seamComing.color.copy(kit.seam.color);
+      meshes.forEach(m => { m.material = kit.seamComing; });
+      return { item: it, meshes, homes: [], last: null };
+    }
+    const ownPart = own ? own.part : it.part;
+    const ownFrom = own && own.partIndex in fromPart ? fromPart[own.partIndex] : ownPart;
+    return makeActor(it, meshes, own, ownFrom, ownPart, data.partFaces[it.index]);
+  });
+  // The parts that go are the old product's own meshes, on their way out.
+  motion.goers = plan.gone.map(it => {
+    const meshes = before.group.userData.partMeshes[it.index], own = ownOf(meshes[0]);
+    meshes.forEach(m => { motion.leaving.add(m); });
+    const actor = makeActor(it, meshes, own, own ? own.part : it.part, own ? own.part : it.part, []);
+    return actor;
+  });
+  scene.add(motion.leaving);
+  // Its bounds are the ones it was made with: drawn, and shading, wherever it is now.
+  motion.actors.concat(motion.goers).forEach(a => a.meshes.forEach(m => { m.frustumCulled = false; }));
+  if (data.contact) data.contact.visible = false;
+  projectMotion(kit.descriptor);
+}
+
+function finishMotion() {
+  if (!motion) return;
+  const done = motion;
+  applyMotion(done.plan.duration + 1);
+  motion = null;
+  done.actors.forEach(a => {
+    a.meshes.forEach((m, k) => {
+      m.frustumCulled = true;
+      if (a.item.fade) { m.material = kit.seam; m.visible = true; return; }
+      m.position.copy(a.homes[k]);
+      m.scale.set(1, 1, 1);
+    });
+    if (a.geometry) { a.meshes[0].geometry = a.final; a.geometry.dispose(); }
+  });
+  scene.remove(done.leaving);
+  disposeGroup(done.leaving);
+  done.goers.forEach(a => { if (a.final) a.final.dispose(); });
+  kit.light.color.copy(LIGHT_COLOR);
+  const { contact, room, dims, floorDisc } = productGroup.userData;
+  if (contact) contact.visible = true;
+  if (room) { room.group.scale.set(1, 1, 1); room.group.position.set(0, 0, 0); }
+  if (dims) { dims.lines.scale.set(1, 1, 1); dims.lines.position.set(0, 0, 0); }
+  if (floorDisc) { floorDisc.scale.set(1, 1, 1); floorDisc.position.y = lastLayout.floorY - 0.0005; }
+  if (lastBounds) placeLights(lastBounds);
+  touch();
+}
+
+// The movement runs from the first frame that draws it; a frame that comes late
+// (a slow phone, a stone just loaded) makes it longer, never jumpy.
+function stepMotion(dt) {
+  const next = motion.seconds + (motion.start === null ? 0 : Math.min(dt, 0.05));
+  motion.start = 0;
+  if (next >= motion.plan.duration) { finishMotion(); return; }
+  applyMotion(next);
 }
 
 function init(canvasEl) {
@@ -1818,26 +2120,35 @@ function init(canvasEl) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   textures = buildTextures();
   scene = new THREE.Scene();
   scene.background = textures.background;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const phone = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  fine = createFineRenderer(renderer, { background: { top: BACKGROUND_TOP, bottom: BACKGROUND_BOTTOM, pool: BACKGROUND_POOL }, phone });
   scene.environment = buildEnvironment(renderer);
 
   camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.01, 100);
   camera.position.set(1.5, 1.2, 1.5);
 
-  hemiLight = new THREE.HemisphereLight('#fff2e0', '#2b231c', 0.3);
+  hemiLight = new THREE.HemisphereLight();
   scene.add(hemiLight);
-  keyLight = new THREE.DirectionalLight('#ffefd9', 1.5);
+  keyLight = new THREE.DirectionalLight();
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
   keyLight.shadow.bias = -0.0003;
   keyLight.shadow.normalBias = 0.015;
-  fillLight = new THREE.DirectionalLight('#dde5ee', 0.45);
-  rimLight = new THREE.DirectionalLight('#ffe3c4', 1.3);
-  [keyLight, fillLight, rimLight].forEach(l => { scene.add(l); scene.add(l.target); });
+  fillLight = new THREE.DirectionalLight();
+  rimLight = new THREE.DirectionalLight();
+  skyLight = fine ? createSkyLight(phone ? 512 : 1024) : null;
+  // The sky second of the two that throw shadows (fine-render.js counts on it).
+  [keyLight, skyLight, fillLight, rimLight].forEach(l => { if (l) { scene.add(l); scene.add(l.target); } });
+  if (fine) {
+    fine.useLights(keyLight, skyLight);
+    renderer.shadowMap.autoUpdate = false;
+  }
+  applyRoomState(roomTarget('studio'));
 
   controls = new OrbitControls(camera, canvasEl);
   controls.enableDamping = true;
@@ -1851,6 +2162,8 @@ function init(canvasEl) {
   dimsLabels.setAttribute('aria-hidden', 'true');
   canvasEl.parentElement.appendChild(dimsLabels);
 
+  document.addEventListener('visibilitychange', touch);
+  canvasEl.addEventListener('webglcontextrestored', touch);
   resizeObserver = new ResizeObserver(() => resize());
   resizeObserver.observe(canvasEl.parentElement);
   resize();
@@ -1859,17 +2172,46 @@ function init(canvasEl) {
     frameId = requestAnimationFrame(animate);
     const dt = lastFrameTime && now ? (now - lastFrameTime) / 1000 : 0;
     lastFrameTime = now || 0;
-    if (morph) stepMorph(dt);
-    if (rise) stepRise(dt);
+    if (motion) stepMotion(dt);
     if (productGroup) stepFade(productGroup.userData.materials);
     stepRoomFade();
     if (cameraMove) stepCamera(dt);
     else controls.update();
-    stepDims();
-    renderer.render(scene, camera);
+    if (peek) stepPeek(dt);
+    draw();
   }
   renderLoop = animate;
   animate();
+}
+
+// One frame, if there is anything to draw: a view that stands still settles
+// into its finished picture (fine-render.js) and is then left alone.
+const seenFrom = new Float64Array(23);
+function cameraMoved() {
+  const now = [...camera.position.toArray(), ...camera.quaternion.toArray(), ...camera.projectionMatrix.elements];
+  let changed = false;
+  now.forEach((v, i) => { if (Math.abs(v - seenFrom[i]) > 1e-5) changed = true; });
+  if (changed) now.forEach((v, i) => { seenFrom[i] = v; });
+  return changed;
+}
+
+const poolAt = new THREE.Vector3();
+function placePool() {
+  if (!fine) return;
+  if (!lastBounds) { fine.setPool(0.5, 0.5); return; }
+  camera.updateMatrixWorld();
+  poolAt.set(...[0, 1, 2].map(i => (lastBounds.min[i] + lastBounds.max[i]) / 2)).project(camera);
+  const inside = v => Math.min(0.85, Math.max(0.15, (v + 1) / 2));
+  fine.setPool(inside(poolAt.x), inside(poolAt.y));
+}
+
+function draw() {
+  const changed = cameraMoved() || moved;
+  moved = false;
+  if (changed || dimsFade) stepDims();
+  if (changed) placePool();
+  if (fine) fine.frame(scene, camera, changed);
+  else if (changed) renderer.render(scene, camera);
 }
 
 // «Сцена» (2026-12-08): how much of each canvas edge the glass panels cover
@@ -1906,13 +2248,17 @@ function resize() {
   // A new canvas shape (Result layout, rotating a phone) changes what fits:
   // reframe, unless the client is currently looking around by hand.
   if (hasModel && !userAdjusted) frame(viewDirection(), !!cameraMove);
+  // A resized canvas is empty until it is drawn: at once, not in the next frame.
+  if (fine) fine.setSize();
+  touch();
+  draw();
 }
 
 // Only sizes changed (the same product, parts and choices): while a size is
 // being typed digit by digit the model would pass through 1 mm, 15 mm, ...
 // so the 3D waits for a pause (RESIZE_SETTLE_MS) and then eases straight to
 // the size typed. Anything else changes at once.
-const RESIZE_SETTLE_MS = 350;
+const RESIZE_SETTLE_MS = 280;
 let pendingResize = null;   // { geometryModel, materialDescriptor, timer }
 const shapeOf = geometryModel => JSON.stringify(geometryModel, (k, v) => (typeof v === 'number' ? 0 : v));
 
@@ -1947,34 +2293,23 @@ function update(geometryModel, materialDescriptor) {
 }
 
 function rebuild(geometryModel, materialDescriptor) {
-  lastModel = geometryModel;
-  const geometryKey = JSON.stringify(geometryModel);
   const layout = window.SceneLayout.buildSceneLayout(geometryModel);
-  const structure = geometryModel.productKey + '#' + structureOf(layout);
-  const resized = productGroup && lastBounds && layout.bounds && !reducedMotion.matches
-    && productGroup.userData.structure === structure ? shownBounds() : null;
-  // The wall elements of the same product on screen now (rise: the same product, other elements).
-  const previousWall = productGroup && !reducedMotion.matches && lastProductKey === geometryModel.productKey
-    ? Object.keys(productGroup.userData.wall || {}).reduce((o, name) => {
-      const e = productGroup.userData.wall[name];
-      o[name] = { center: e.center, size: e.size, shown: e.shown || null };
-      return o;
-    }, {}) : null;
-  rise = null;
-  if (productGroup) {
-    scene.remove(productGroup);
-    disposeRoom(productGroup);
-    disposeDims(productGroup);
-    disposeGroup(productGroup);
-  }
+  const smooth = !reducedMotion.matches && !!layout.bounds;
+  // The same product on screen now: the new one grows out of it (startMotion).
+  const before = smooth && productGroup && lastBounds && lastProductKey === geometryModel.productKey ? {
+    states: layoutStates(), group: productGroup, bounds: shownBounds(),
+    floorY: productGroup.userData.floorDisc.position.y + 0.0005,
+    floorRadius: productGroup.userData.floorRadius * productGroup.userData.floorDisc.scale.x,
+    counts: dimValues(lastModel, lastLayout),
+  } : null;
+  finishMotion();
+  lastModel = geometryModel;
+  const previous = productGroup;
   productGroup = buildProductGroup(layout, materialDescriptor);
-  productGroup.userData.geometryKey = geometryKey;
-  productGroup.userData.structure = structure;
+  productGroup.userData.geometryKey = JSON.stringify(geometryModel);
   productGroup.userData.shape = shapeOf(geometryModel);
   scene.add(productGroup);
-  if (previousWall) startRise(productGroup, previousWall);
-  if (!resized) morph = null;
-  if (layout.bounds && !resized) placeLights(layout.bounds);
+  if (layout.bounds) placeLights(layout.bounds);
 
   // Every update() adopts the current product's own default -- switching
   // products immediately changes what "Сбросить вид" returns to.
@@ -1994,11 +2329,20 @@ function rebuild(geometryModel, materialDescriptor) {
   lastLayout = layout;
   framePadding = layout.framePadding;
   lastProductKey = geometryModel.productKey;
-  if (resized) startMorph(resized, layout.bounds);
+  if (smooth) startMotion(before);
+  if (previous) {
+    scene.remove(previous);
+    disposeDims(previous);
+    disposeGroup(previous);
+  }
   showRoom();
+  if (before) startPeek(before.counts);
+  else if (peek) { peek = null; dimsFade = null; applyDims(dimsOn ? 1 : 0); }
   if (dimsOn || dimsShown > 0) applyDims(dimsShown);
+  touch();
   const first = !hasModel;
   hasModel = true;
+  if (first) setTimeout(warmUp, 1200);
   if (action === 'reset') setView(cameraPresetTracker.getDefaultPreset(), !first);
   else if (action === 'refit') { frame(viewDirection(), true); userAdjusted = false; }
 }
@@ -2047,8 +2391,7 @@ function resetView() {
 function capture(presetName, { width, height }) {
   if (!renderer || !hasModel || !lastBounds) return null;
   flushResize();
-  if (morph) { morph.spring.x = morph.spring.goal.slice(); stepMorph(0); }
-  if (rise) finishRise();
+  finishMotion();
   const presets = window.VisualizerConstants.CAMERA_PRESETS;
   const preset = presets[presetName] || presets.iso;
   const size = renderer.getSize(new THREE.Vector2());
@@ -2069,7 +2412,9 @@ function capture(presetName, { width, height }) {
     camera.aspect = width / height;
     camera.clearViewOffset();
     placeCamera(fitView(preset.direction, true));
-    renderer.render(scene, camera);
+    placePool();
+    if (fine) fine.still(scene, camera);
+    else renderer.render(scene, camera);
     url = renderer.domElement.toDataURL('image/jpeg', 0.9);
   } finally {
     if (!studio) applyRoomState(onScreen);
@@ -2091,14 +2436,22 @@ function restoreView(saved, size) {
   controls.maxDistance = saved.maxDistance;
   applyFocus(size.x, size.y);
   controls.update();
-  renderer.render(scene, camera);
+  if (fine) fine.setSize();
+  touch();
+  draw();
 }
 
 function dispose() {
   if (frameId !== null) cancelAnimationFrame(frameId);
   if (pendingResize) { clearTimeout(pendingResize.timer); pendingResize = null; }
   if (resizeObserver) resizeObserver.disconnect();
-  if (productGroup) { disposeRoom(productGroup); disposeDims(productGroup); disposeGroup(productGroup); }
+  document.removeEventListener('visibilitychange', touch);
+  finishMotion();
+  if (productGroup) { disposeDims(productGroup); disposeGroup(productGroup); }
+  disposeMaterials(kit);
+  disposeMaterials(roomKit);
+  kit = roomKit = null;
+  if (fine) fine.dispose();
   if (dimsLabels) dimsLabels.remove();
   if (controls) controls.dispose();
   if (scene && scene.environment) scene.environment.dispose();
@@ -2109,14 +2462,14 @@ function dispose() {
   proceduralMaps.clear();
   if (renderer) renderer.dispose();
   renderer = scene = camera = controls = productGroup = currentCanvas = resizeObserver = renderLoop = null;
-  keyLight = fillLight = rimLight = hemiLight = null;
+  keyLight = fillLight = rimLight = hemiLight = skyLight = fine = null;
   roomLights = []; roomFade = null; lampsLayout = null;
   dimsLabels = null; dimsOn = false; dimsShown = 0; dimsFade = null; lastModel = null;
   shown = { room: 0, glow: 0, lamps: 0, front: null };
   cameraPresetTracker = null;
   textures = null;
   lastBounds = null; lastLayout = null; lastProductKey = null; hasModel = false; userAdjusted = false;
-  cameraMove = null; morph = null; rise = null; lastFrameTime = 0;
+  cameraMove = null; motion = null; peek = null; moved = true; lastFrameTime = 0;
 }
 
 // ---- AR («Поставить у себя в комнате», the owner, 2026-10-22) -------------
@@ -2136,6 +2489,7 @@ function canShowAr() {
 // (a window's wall).
 function arProduct() {
   flushResize();
+  finishMotion();
   const materials = productGroup.userData.materials;
   const desc = materials.descriptor;
   const photo = desc && desc.source === 'image' ? loadStonePhoto(desc) : Promise.resolve();
@@ -2148,7 +2502,7 @@ function arProduct() {
 // While the AR session runs the view is not drawn.
 const viewRendering = {
   pause() { if (frameId !== null) cancelAnimationFrame(frameId); frameId = null; },
-  resume() { if (renderer && frameId === null) { lastFrameTime = 0; renderLoop(); } },
+  resume() { if (renderer && frameId === null) { lastFrameTime = 0; touch(); renderLoop(); } },
 };
 
 // mode: WebglSupport.arMode(). Resolves once AR is open (Quick Look, or the

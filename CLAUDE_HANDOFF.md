@@ -98,6 +98,13 @@ python D:\sayanmramor-site\scripts\dev_server.py
 Цена использует **ту же геометрию**: `ProductParts.buildJob(state)` (product-parts.js)
 → `Pricing.calculatePrice` (pricing.js). Принцип: «цена считает ровно тот камень, что показан».
 
+### Свет и движение (2026-12-22)
+
+- **`visualizer/fine-render.js`** (ES-модуль) — рисует кадр в линейном свете (ACES, фон студии, ореол у ярких точек). Когда вид стоит, копит 72 кадра (48 на телефоне): мягкие тени и затенение в углах, потом **перестаёт рисовать совсем**. Любое изменение сцены должно вызвать `touch()` в `three-scene.js`, а изменение формы или света — ещё и `fine.shadowsChanged()`. Нет float-текстур — возвращает `null`, рисуется напрямую.
+- **`visualizer/layout-motion.js`** (UMD, чистый, `tests/layout-motion.test.js`) — план перехода между двумя раскладками: что меняет размер, что появляется, что уходит. Конечное состояние всегда ровно деталь из SceneLayout; цена, паспорт и размеры промежуточных состояний не видят. Новой детали нужен вход — `entranceOf`.
+- Плиты с вырезами и тонкие детали с кромкой перестраиваются каждый кадр (`slabAt`), остальное — плавная смена вершин. При `prefers-reduced-motion` всё сразу.
+- Силы света по режимам — `LIGHTS` в `room-layout.js`.
+
 ### Сцена (visualizer/three-scene.js)
 
 - **Рендерер:** antialias, `setPixelRatio(min(dpr, 2))`, `ACESFilmicToneMapping` с exposure 0.9, `PCFSoftShadowMap`, студийное окружение через `PMREMGenerator`, процедурные текстуры без внешних файлов.

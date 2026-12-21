@@ -33,8 +33,9 @@ test('modes and facade colours: studio first; five named matte colours', () => {
   assert.deepEqual(RoomLayout.MODES, ['studio', 'day', 'evening']);
   assert.equal(RoomLayout.FACADES.length, 5);
   RoomLayout.FACADES.forEach(f => assert.match(f.hex, /^#[0-9a-f]{6}$/));
-  // «Студия» is the studio light exactly as it was.
-  assert.deepEqual(RoomLayout.LIGHTS.studio.key, ['#ffefd9', 1.5]);
+  // «Студия»: a warm lamp stronger than everything else together with it (2026-12-22).
+  const S = RoomLayout.LIGHTS.studio;
+  assert.ok(S.key[1] > S.fill[1] + S.rim[1] + S.hemi[2], 'the lamp leads');
   assert.equal(RoomLayout.LIGHTS.studio.bounce, null);
 });
 

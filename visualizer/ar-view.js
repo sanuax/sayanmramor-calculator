@@ -82,7 +82,7 @@ function stoneFor(stone) {
 function exportMaterial(material, materials) {
   if (material === materials.stone) return stoneFor(material);
   // Unlit ones as Quick Look has them: a backlight glows, a burner is matt.
-  if (material === materials.light) return new THREE.MeshStandardMaterial({ color: '#000000', emissive: material.color.clone() });
+  if (material === materials.light) return new THREE.MeshStandardMaterial({ color: '#000000', emissive: material.color.clone().multiplyScalar(1 / Math.max(1, material.color.r, material.color.g, material.color.b)) });
   if (material === materials.burner) return new THREE.MeshStandardMaterial({ color: material.color.clone(), roughness: 0.6 });
   if (material === materials.hole) return new THREE.MeshStandardMaterial({ color: material.color.clone(), roughness: 0.9 });
   const copy = material.clone();
@@ -140,7 +140,7 @@ export async function quickLook(product) {
   const materials = new Map();
   const meshes = productMeshes(product);
   // The 3D's seam colour (the stone's mean x 0.62) at its 0.7 opacity over the stone.
-  const seamMaterial = new THREE.MeshStandardMaterial({ color: product.materials.seam.color.clone().multiplyScalar(0.7 + 0.3 / 0.62), roughness: 0.8 });
+  const seamMaterial = new THREE.MeshStandardMaterial({ color: (product.materials.seam.userData.stone || product.materials.seam.color).clone().multiplyScalar(0.7 + 0.3 / 0.62), roughness: 0.8 });
   materials.set(product.materials.seam, seamMaterial);
   const root = new THREE.Group();
   root.rotation.x = ArGeometry.quickLookTurnX(anchor);

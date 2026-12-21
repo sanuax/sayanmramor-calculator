@@ -129,6 +129,13 @@
     return { points: pts, sTop: pts[0].s, sBottom: pts[pts.length - 1].s, topSize, bottomSize };
   }
 
+  // The same profile reaching only `k` of its way into the stone (0..1): an edge being cut, on its way
+  // from a straight face to its full shape (layout-motion.js). The points stay the same in number.
+  function reaching(prof, k) {
+    if (k === undefined || k === 1) return prof;
+    return Object.assign({}, prof, { points: prof.points.map(p => Object.assign({}, p, { s: p.s * k })), sTop: prof.sTop * k, sBottom: prof.sBottom * k });
+  }
+
   // ---- plan geometry -------------------------------------------------------
 
   function signedArea(loop) {
@@ -201,18 +208,19 @@
   }
 
   // part: { outline: [[x, z]...], holes, y0, y1, edge, closed: [edge index...] }
+  // (and, only while it is changing: edgeScale, and a hole's grow -- see reaching)
   // options.triangulate(contour, holes) -> [[a, b, c]...], contour/holes as
   // arrays of {x, y} (indices into contour.concat(...holes)).
   function buildSolid(part, options) {
     const { y0, y1 } = part;
     const closed = new Set(part.closed || []);
-    const prof = profile(part.edge, y0, y1);
+    const prof = reaching(profile(part.edge, y0, y1), part.edgeScale);
     const holeProf = profile(holeEdge(part.edge), y0, y1);
     const out = createSink();
     const up = [0, 1, 0], down = [0, -1, 0];
 
     const loops = [{ pts: part.outline, hole: false, closedAt: i => closed.has(i), prof }];
-    (part.holes || []).forEach(h => loops.push({ pts: holeLoop(h), hole: true, closedAt: () => false, prof: holeProf }));
+    (part.holes || []).forEach(h => loops.push({ pts: holeLoop(h), hole: true, closedAt: () => false, prof: reaching(holeProf, h.grow) }));
 
     const rims = loops.map(loop => {
       const levels = loop.prof.points;
