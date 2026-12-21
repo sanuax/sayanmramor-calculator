@@ -16,11 +16,12 @@ const RateCatalog = require('../rate-catalog.js');
 const GeometryModel = require('../visualizer/geometry-model.js');
 const SceneLayout = require('../visualizer/scene-layout.js');
 const C = require('../visualizer/constants.js');
-const DATA = require('../data/slabs.json');
+// A fixed pile of slabs (a copy of one real stone's, 2026-12-21), not the live stock: see rules-without-live-stock.test.js
+const FIXED_SLABS = require('./fixtures/delicato-brown-slabs.json');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'sayanmramor-calculator.html'), 'utf8');
 const { SLAB_USAGE_LIMIT: LIMIT, SAW_MARGIN_CM: MARGIN, PRODUCTS } = ProductTypes;
-const REAL = DATA.stones.find(s => s.id === 'delicato-brown');
+const REAL = { slabs: FIXED_SLABS };
 const ZERO = { fabricationRatePerM2: 0, installationRatePerM2: 0, polishRatePerM2: 0, complexShapeMultiplier: 1 };
 const close = (a, b, msg, eps) => assert.ok(Math.abs(a - b) < (eps || 1e-6), (msg || '') + ': ' + a + ' vs ' + b);
 const stock = (n, w, l) => ({ slabs: Array.from({ length: n }, (_, i) => ({ article: 'S' + i, width_cm: w, length_cm: l, price_total_rub: 50000 + i })) });
