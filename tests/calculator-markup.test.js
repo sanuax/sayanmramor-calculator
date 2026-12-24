@@ -223,7 +223,7 @@ test('the stone picker in glass: the chrome over the scrolling stones, the filte
 // built -- one card per step, each with its own «Изменить» -- and the texture note last.
 test("the result column: the price on the stone first, then the actions, the price's make-up, the cards and the texture note", () => {
   const review = html.slice(html.indexOf('<section class="step" data-step-id="review"'), html.indexOf('</section>', html.indexOf('data-step-id="review"')));
-  const order = ['id="resultHero"', 'id="resultTotal"', 'id="resultPriceNote"', 'id="leadArea"', 'id="resultCtaBtn"', 'class="lead-note"', 'id="passportBtn"', 'id="resultShowroomLink"',
+  const order = ['id="resultHero"', 'id="resultTotal"', 'id="resultPriceNote"', 'id="resultSlabNote"', 'id="leadArea"', 'id="resultCtaBtn"', 'class="lead-note"', 'id="passportBtn"', 'id="resultShowroomLink"',
     'class="result-price-parts"', 'id="resultLines"', 'class="result-built-title">Что вы собрали', 'id="resultCards"', 'id="resultScopeNote"',
     'class="stone-texture-note result-texture-note"'].map(part => {
     const at = review.indexOf(part);
@@ -1076,4 +1076,10 @@ test('«Сцена»: a new price fades in softly; the same price and the calm-m
   const fn = sceneFn('setPriceValue');
   assert.match(fn, /const changed = !priceOut\.classList\.contains\('placeholder'\) && priceOut\.textContent !== text;/);
   assert.match(fn, /if \(changed && !reducedMotion\.matches && priceOut\.animate\) priceOut\.animate\(/);
+});
+
+test('the price is for the whole slab, and the company\'s offcuts cost less (2026-12-24, the owner): on the Result under a price, and in «Из чего цена»', () => {
+  assert.match(html, /id="resultSlabNote" hidden>\s*<p class="result-slab-title">Расчёт ведётся за <span data-slab-words>целый слэб<\/span><\/p>\s*<p>Вы можете приехать к нам на производство и выбрать камень из коммерческих остатков: это существенно снизит стоимость изделия\.<\/p>/);
+  assert.match(html, /id="infoBlock">Расчёт ведётся за <span data-slab-words>целый слэб<\/span>: [^<]*коммерческих остатков/);
+  assert.match(html, /getElementById\('resultSlabNote'\)\.hidden = !priced;/, 'nothing about a price where there is none');
 });

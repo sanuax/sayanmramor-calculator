@@ -1405,6 +1405,10 @@
   .result-price-note { margin: 0; font-size: var(--configurator-muted); color: rgba(255, 255, 255, 0.8); line-height: 1.5; }
   .result-manual { margin: 0; font-size: var(--configurator-muted); color: var(--accent-ink); line-height: 1.5; }
   .result-manual[hidden] { display: none; }
+  .result-slab { font-size: var(--configurator-muted); color: var(--muted); line-height: 1.55; }
+  .result-slab[hidden] { display: none; }
+  .result-slab p { margin: 0; }
+  .result-slab .result-slab-title { margin-bottom: 4px; font-weight: 600; color: var(--ink); }
 
   .result-secondary { display: flex; gap: 10px; margin-top: 10px; }
   .result-secondary > * { flex: 1 1 0; }
@@ -1715,6 +1719,7 @@
   /* The price card, top left. */
   body.scene .configurator-columns .scene-cost {
     position: fixed; z-index: 10; top: var(--scene-top); left: 18px; width: 300px; max-height: calc(100dvh - var(--scene-top) - 110px); overflow: auto;
+    scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
     display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; padding: 18px 20px 16px; border-radius: 22px;
   }
   /* Too tall for the screen (a low window, «Из чего цена» open): the card
@@ -2011,6 +2016,8 @@
   @media (hover: hover) {
     body.scene .result-secondary .lead-secondary-btn:hover, body.scene .result-showroom-link:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.16); }
   }
+  body.scene .result-slab { padding: 14px 16px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; background: rgba(255, 255, 255, 0.03); font-size: 13px; }
+  body.scene .result-slab-title { font-size: 14px; }
   body.scene .result-price-parts { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; background: rgba(255, 255, 255, 0.03); }
   body.scene .result-price-parts summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; font-size: 14px; color: var(--ink); }
   body.scene .result-price-parts summary::after, body.scene .result-price-parts[open] summary::after {
@@ -2917,6 +2924,11 @@
           </div>
         </div>
         <p class="result-manual" id="resultManual" hidden></p>
+        <!-- What the price is counted for, and the way to a lower one (2026-12-24, the owner). Only with a price. -->
+        <div class="result-slab" id="resultSlabNote" hidden>
+          <p class="result-slab-title">Расчёт ведётся за <span data-slab-words>целый слэб</span></p>
+          <p>Вы можете приехать к нам на производство и выбрать камень из коммерческих остатков: это существенно снизит стоимость изделия.</p>
+        </div>
 
         <div class="lead" id="leadArea">
           <button type="button" class="cta-btn" id="resultCtaBtn">Получить расчёт</button>
@@ -3028,7 +3040,7 @@
                 <p class="price-note" id="priceRegionNote">* Расчёт указан для объектов, находящихся в Москве и Московской области</p>
                 <div class="result-breakdown" id="breakdown"></div>
                 <div class="remainder-line" id="remainderOut"></div>
-                <div class="info-block" id="infoBlock">Цена за весь слэб; остаток хранится на складе, его можно забрать.</div>
+                <div class="info-block" id="infoBlock">Расчёт ведётся за <span data-slab-words>целый слэб</span>: остаток хранится на складе, его можно забрать. Вы также можете приехать к нам на производство и выбрать камень из коммерческих остатков: это существенно снизит стоимость изделия.</div>
                 <button class="cta-btn" id="ctaBtn">Получить расчёт</button>
                 <div class="disclaimer" id="updatedAtOut"></div>
               </div>
@@ -6140,6 +6152,7 @@
     }
 
     infoBlock.style.display = '';
+    document.querySelectorAll('[data-slab-words]').forEach(s => { s.textContent = result.nSlabs > 1 ? 'целые слэбы' : 'целый слэб'; });
 
     setPriceValue(result.total === null ? 'Нужно уточнить у менеджера' : '≈ ' + formatRub(result.total) + '*');
 
@@ -6761,6 +6774,7 @@
     const priced = pricing.status === 'ok';
     resultTotalEl.textContent = priced ? '≈ ' + ResultModel.formatRub(pricing.total) + '*' : 'Стоимость уточнит менеджер';
     document.getElementById('resultRegionNote').hidden = !priced;
+    document.getElementById('resultSlabNote').hidden = !priced;
     resultTotalEl.classList.toggle('is-manual', !priced);
     resultPriceNote.textContent = 'Предварительно' + (UPDATED_AT ? ', по ценам на ' + formatDate(UPDATED_AT) : '');
     const manualText = priced ? pricing.message
