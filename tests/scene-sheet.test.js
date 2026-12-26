@@ -70,3 +70,11 @@ test('phone: the warning keeps its own strip over the bottom row, the step ends 
   assert.match(phoneCss(), /\.step-viewport \{ margin-bottom: calc\(var\(--scene-warn-h, 64px\) \+ 12px\); \}/);
   assert.doesNotMatch(phoneCss(), /\.step-viewport \{ padding-bottom: 76px; \}/);
 });
+
+test('phone: the size fields stand over the drawing, so they are seen at once; the fireplace opens its sheet high (2026-12-26, the owner\'s design audit)', () => {
+  const phone = html.slice(html.indexOf('/* The sizes on a phone (2026-12-26'));
+  assert.match(phone, /body\.scene #dimGenericFields, body\.scene #facadeFields \{ order: -2; \}/);
+  assert.match(phone, /body\.scene \.dim-wrap > \.dim-diagram \{ order: -1;/);
+  assert.match(html, /setSceneSheet\(currentStepId === 'dimensions' && selectedProductKey === 'kaminy' \? 'high' : SceneSheet\.stepHeight\(currentStepId\)\)/);
+  assert.match(html, /body\.scene\.scene-sheet-high \.scene-empty \{ visibility: hidden; \}/);
+});

@@ -1931,7 +1931,7 @@
   body.scene .scene-field input[type="number"]:focus { border-color: rgba(169, 209, 194, 0.6); outline: none; }
   body.scene .configurator .field-unit.scene-field .unit { margin-right: 98px; color: var(--muted); }
   .scene-steppers { display: none; }
-  body.scene .scene-steppers { display: flex; gap: 4px; position: absolute; right: 6px; bottom: 6px; }
+  body.scene .scene-steppers { display: flex; gap: 4px; position: absolute; right: 6px; bottom: 2px; }
   .scene-stepper {
     width: 38px; height: 38px; border-radius: 11px; border: 0; padding: 0; background: rgba(255, 255, 255, 0.08); color: var(--ink);
     font: 500 18px/1 var(--font); cursor: pointer; transition: transform 160ms var(--scene-ease), background-color 160ms ease;
@@ -2158,7 +2158,7 @@
     body.scene.scene-sheet-high .scene-dock, body.scene.scene-sheet-high .scene-hint { opacity: 0; pointer-events: none; }
     /* the empty 3D: between the top bar and the views (the page sets its bottom), the arrow down to the sheet */
     body.scene .scene-empty { left: 10px; right: 10px; bottom: calc(48dvh + 62px); padding: 0 16px; }
-    body.scene.scene-sheet-high .scene-empty { opacity: 0; }
+    body.scene.scene-sheet-high .scene-empty { visibility: hidden; }   /* its entrance animation holds the opacity */
     .scene-empty-art { width: 112px; margin-bottom: 12px; }
     .scene-empty-step { margin-bottom: 8px; font-size: 10.5px; }
     .scene-empty-title { font-size: clamp(21px, 6.2vw, 26px); }
@@ -2167,6 +2167,17 @@
     .scene-empty-arrow { transform: rotate(90deg); animation-name: scene-empty-nudge-down; }
     @keyframes scene-empty-nudge-down { 0%, 100% { transform: rotate(90deg) translateX(0); } 45% { transform: rotate(90deg) translateX(5px); } }
     @media (max-height: 700px) { .scene-empty-art, .scene-empty-text { display: none; } }
+
+    /* The sizes on a phone (2026-12-26, the owner's design audit): the first fields stand over the drawing.
+       Under it they were below the edge of the sheet, while the empty 3D pointed down at them. The
+       fireplace keeps its drawing first (its nine sizes are read from it); its sheet opens high instead. */
+    body.scene .dim-wrap { display: flex; flex-direction: column; padding-top: 16px; }
+    body.scene .dim-wrap > * { width: 100%; }
+    body.scene .dim-wrap > .dim-block-title { order: -3; }
+    body.scene #dimGenericFields, body.scene #facadeFields { order: -2; }
+    body.scene .dim-wrap > .dim-diagram { order: -1; margin: 16px 0; }
+    body.scene .dim-wrap > .dim-diagram:last-child { margin-bottom: 0; }
+    body.scene #dimStepSub { display: none; }
 
     body.scene .scene-products .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     body.scene .scene-products-title { font-size: 19px; }
@@ -2230,6 +2241,7 @@
       </details>
       <a href="/sayanmramor-site/kamen.html">Камень</a>
       <a href="/sayanmramor-site/katalog.html">Готовые изделия</a>
+      <a href="/sayanmramor-site/raboty.html">Работы</a>
       <details class="nav-drop nav-showroom">
         <summary>Шоурум</summary>
         <div class="nav-panel">
@@ -4719,7 +4731,8 @@
 
     const previousStepId = currentStepId;
     currentStepId = StepEngine.resolveCurrentStep(productKey, desiredStepId);
-    if (currentStepId !== previousStepId) setSceneSheet(SceneSheet.stepHeight(currentStepId));
+    // The fireplace's nine sizes need their drawing and their fields together: a high sheet (2026-12-26).
+    if (currentStepId !== previousStepId) setSceneSheet(currentStepId === 'dimensions' && selectedProductKey === 'kaminy' ? 'high' : SceneSheet.stepHeight(currentStepId));
     if (currentStepId === 'material' && previousStepId !== 'material') renderSceneStones(true);
 
     const progress = StepEngine.buildProgress(productKey, currentStepId, isCurrentStepDataValid);
